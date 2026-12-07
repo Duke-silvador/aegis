@@ -4,6 +4,18 @@ NODES = {
     "PORT_X": "port", "PORT_Y": "port", "PORT_Z": "port",
     "AIR_1": "airbase", "AIR_2": "airbase", "FOB_NORTH": "destination",
 }
+# Synthetic node coordinates (used for optional live weather lookup). Not real military locations.
+NODE_COORDS = {
+    "DEPOT_A": {"lat": 47.61, "lon": -122.33},   # Seattle area (synthetic mapping)
+    "DEPOT_B": {"lat": 32.72, "lon": -117.16},   # San Diego area
+    "DEPOT_C": {"lat": 36.85, "lon": -76.29},    # Norfolk area
+    "PORT_X":  {"lat": 47.27, "lon": -122.38},
+    "PORT_Y":  {"lat": 32.68, "lon": -117.13},
+    "PORT_Z":  {"lat": 21.31, "lon": -157.86},
+    "AIR_1":   {"lat": 47.45, "lon": -122.30},
+    "AIR_2":   {"lat": 32.73, "lon": -117.20},
+    "FOB_NORTH":{"lat": 61.22, "lon": -149.90},
+}
 # (from, to, mode, hours, cost_k_usd, risk 0-1, restricted_zone)
 EDGES = [
     ("DEPOT_A", "PORT_X", "sea", 30, 40, 0.10, False),

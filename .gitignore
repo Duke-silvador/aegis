@@ -19,3 +19,6 @@ build/
 # accidental nested/junk folders
 aegis-log/
 {aegis,tests,docs}/
+
+.cache_open_meteo.json
+

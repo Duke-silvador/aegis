@@ -49,3 +49,8 @@
 - Files changed: `aegis/guardian.py` (hardened), `tests/test_redteam.py` (new, 31 cases), `docs/SECURITY.md` (new)
 - Tests: 70 passed, 7 skipped
 - Decisions: Guardian now normalizes Unicode NFKC, strips zero-width/control chars, collapses whitespace, enforces length limits, rejects bool severity, checks metadata for injection, and rejects duplicate event IDs (flood/replay). SECURITY.md maps OWASP LLM Top 10 honestly with gaps.
+
+## Task 11 - Live weather feed (Open-Meteo, optional)
+- Files changed: `aegis/feeds/__init__.py` (new), `aegis/feeds/open_meteo.py` (new), `aegis/simdata.py` (added NODE_COORDS), `tests/test_open_meteo.py` (new), `.gitignore` (cache)
+- Tests: 74 passed, 7 skipped
+- Decisions: Uses stdlib urllib (no API key). Returns raw events that must pass guardian; source is weather_api. Cache with TTL + file cache; offline fallback to synthetic weather event. Tests mock HTTP fetcher.
