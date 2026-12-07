@@ -9,3 +9,8 @@
 - Files changed: `aegis/solver.py` (added plan_dijkstra, plan_ortools CP-SAT/MILP, plan() tries OR-Tools then falls back; hard constraints excluded from graph/model), `tests/test_solver.py` (new)
 - Tests: 13 passed, 2 skipped (OR-Tools not installed in env) (`python -m unittest discover -s tests -t .`)
 - Decisions: CP-SAT model selects one feasible warehouse + path with flow conservation; restricted/blocked edges never added to model. plan() keeps backward-compatible signature and accepts optional objectives/stock/prefer_ortools. Dijkstra remains default fallback on ImportError.
+
+## Task 3 (T3) - Mission Priority agent
+- Files changed: `aegis/priority.py` (new), `aegis/orchestrator.py` (uses priority-weighted objectives per shipment), `tests/test_priority.py` (new)
+- Tests: 17 passed, 2 skipped
+- Decisions: Priority 1/2/3 multipliers scale time/risk weights (1.5/1.0/0.75), cost weight unchanged. Hard constraints unaffected; only scoring changes. Orchestrator picks highest urgency (lowest numeric priority) among impacted rows for a shipment.
