@@ -34,3 +34,8 @@
 - Files changed: `aegis/robust.py` (new), `aegis/orchestrator.py` (ranks verified options), `tests/test_robust.py` (new)
 - Tests: 31 passed, 2 skipped
 - Decisions: Monte Carlo (seeded) samples delay multiplier uniformly [1,1+delay_spread] and success Bernoulli on aggregate route risk. Reports expected_hours, p90_hours, success_probability. Ranking: success desc, P90 asc, cost asc. Evaluation only; no hard-constraint changes.
+
+## Task 8 (T8) - Persistence (SQLite)
+- Files changed: `aegis/persistence.py` (new), `aegis/migrations/001_init.sql` (new), `tests/test_persistence.py` (new)
+- Tests: 34 passed, 2 skipped
+- Decisions: Stdlib sqlite3 only. Versioned SQL migrations in `aegis/migrations/`. Simdata remains the seed source; DB is seeded only when empty. Approvals and audit entries persisted; audit inserts are idempotent by hash.
