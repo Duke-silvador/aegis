@@ -39,3 +39,8 @@
 - Files changed: `aegis/persistence.py` (new), `aegis/migrations/001_init.sql` (new), `tests/test_persistence.py` (new)
 - Tests: 34 passed, 2 skipped
 - Decisions: Stdlib sqlite3 only. Versioned SQL migrations in `aegis/migrations/`. Simdata remains the seed source; DB is seeded only when empty. Approvals and audit entries persisted; audit inserts are idempotent by hash.
+
+## Task 9 (T2) - Dashboard (FastAPI + single-page UI)
+- Files changed: `api/__init__.py` (new), `api/main.py` (new), `api/index.html` (new), `tests/test_api.py` (new), `BLOCKERS.md` (updated)
+- Tests: 39 passed, 7 skipped (5 API tests skipped due to local FastAPI/Starlette version mismatch; 2 OR-Tools)
+- Decisions: FastAPI serves state/approve/reject/audit/reset endpoints and a plain HTML/JS SPA (no build step). Approval endpoint re-verifies option via simulator before recording human approval to audit; stale/invalid options return 409. Persistence to SQLite is best-effort. Dark/light mode + mobile-friendly layout.

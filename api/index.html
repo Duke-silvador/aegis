@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AEGIS-LOG (Synthetic Prototype)</title>
+  <style>
+    :root{--bg:#0b1220;--card:#121b2e;--muted:#93a4bf;--text:#e8eef8;--accent:#4da3ff;--good:#2ecc71;--bad:#ff6b6b;--warn:#f1c40f;--line:#22304a;}
+    [data-theme="light"]{--bg:#f5f7fb;--card:#ffffff;--muted:#55657a;--text:#18202b;--accent:#0b63ce;--good:#1f9d55;--bad:#d83a3a;--warn:#b88600;--line:#d9e2ef;}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);}
+    header{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    h1{margin:0;font-size:20px} .sub{color:var(--muted);font-size:13px}
+    .wrap{max-width:1280px;margin:0 auto;padding:16px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+    .span-4{grid-column:span 4}.span-6{grid-column:span 6}.span-8{grid-column:span 8}.span-12{grid-column:span 12}
+    @media (max-width:900px){.span-4,.span-6,.span-8{grid-column:span 12}}
+    h2{margin:0 0 10px 0;font-size:16px} table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{color:var(--muted);font-weight:600}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+    .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+    button{background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+    button.danger{background:var(--bad)} button:disabled{opacity:.5;cursor:not-allowed}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .muted{color:var(--muted)} .small{font-size:12px}
+    .option{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+    .option h3{margin:0 0 6px 0;font-size:14px}
+    .kvs{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+    .banner{padding:8px 10px;border-radius:8px;background:rgba(241,196,15,.12);border:1px solid rgba(241,196,15,.3);font-size:13px}
+    .footer{margin-top:10px;color:var(--muted);font-size:12px}
+    code{font-size:12px}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AEGIS-LOG <span class="muted" style="font-size:14px">Synthetic Prototype</span></h1>
+    <div class="sub">Contested logistics decision aid. All data fictional. Human approval required.</div>
+  </div>
+  <div class="row">
+    <span id="auditBadge" class="pill">Audit: ...</span>
+    <button class="secondary" id="themeBtn">Toggle theme</button>
+    <button class="secondary" id="refreshBtn">Refresh</button>
+    <button class="secondary" id="resetBtn">Reset demo</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="banner">⚠️ Synthetic demo only. Not a real military system. LLMs (if enabled) explain only; they never select routes or approve orders.</div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card span-4">
+      <h2>Disruptions</h2>
+      <div id="disruptions" class="muted">Loading...</div>
+    </div>
+    <div class="card span-8">
+      <h2>Affected platforms (readiness impact)</h2>
+      <div id="impact" class="muted">Loading...</div>
+    </div>
+    <div class="card span-8">
+      <h2>Top options per shipment</h2>
+      <div id="plans" class="muted">Loading...</div>
+    </div>
+    <div class="card span-4">
+      <h2>Guardian rejected events</h2>
+      <div id="rejected" class="muted">Loading...</div>
+      <h2 style="margin-top:14px">Approvals / decisions</h2>
+      <div id="approvals" class="muted">Loading...</div>
+    </div>
+  </div>
+  <div class="footer">Pipeline: Guardian → Threat Monitor → Impact Analyst → Optimizer → Simulator → <b>Human approval</b> → Audit log. Solver uses hard constraints (restricted/blocked/capacity never used).</div>
+</div>
+<script>
+const $ = (id)=>document.getElementById(id);
+let state = null;
+function esc(s){return String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+function pill(text, cls){return `<span class="pill ${cls||''}">${esc(text)}</span>`}
+async function load(){
+  const r = await fetch('/api/state'); state = await r.json(); render();
+}
+function render(){
+  $('auditBadge').innerHTML = state.audit_valid ? 'Audit chain: VALID ('+state.audit_count+')' : 'Audit chain: BROKEN';
+  $('auditBadge').className = 'pill ' + (state.audit_valid ? 'good' : 'bad');
+  // disruptions
+  if(!state.disruptions.length){ $('disruptions').innerHTML = '<div class="muted">No disruptions.</div>'; }
+  else {
+    $('disruptions').innerHTML = '<table><tr><th>ID</th><th>Node</th><th>Type</th><th>Sev</th><th>Conf</th></tr>' +
+      state.disruptions.map(d=>`<tr><td>${esc(d.id)}</td><td>${esc(d.node)}</td><td>${esc(d.type)}</td><td>${esc(d.severity)}</td><td>${esc(d.confidence??d.trust)}</td></tr>`).join('') + '</table>';
+  }
+  // impact
+  const rows = state.impact.affected || [];
+  if(!rows.length){ $('impact').innerHTML='<div class="muted">No affected platforms.</div>'; }
+  else {
+    $('impact').innerHTML = '<table><tr><th>Platform</th><th>Pri</th><th>Part</th><th>Shipment</th><th>Days supply</th><th>Critical</th></tr>' +
+      rows.map(r=>`<tr><td>${esc(r.platform)}</td><td>${esc(r.priority)}</td><td>${esc(r.part)} <span class="muted small">(${esc(r.niin)})</span></td><td>${esc(r.shipment)}</td><td class="${r.critical?'bad':'good'}">${esc(r.days_of_supply)}</td><td>${r.critical?pill('CRITICAL','bad'):pill('ok','good')}</td></tr>`).join('') + '</table>';
+  }
+  // plans
+  const ships = Object.keys(state.plans);
+  if(!ships.length){ $('plans').innerHTML='<div class="muted">No plans needed.</div>'; }
+  else {
+    $('plans').innerHTML = ships.map(ship=>{
+      const opts = state.plans[ship];
+      const approved = state.approved[ship];
+      const rejected = state.rejected_shipments[ship];
+      const head = `<div class="row" style="justify-content:space-between"><div><b>${esc(ship)}</b> ${approved?pill('APPROVED: '+approved.label,'good'):''} ${rejected?pill('REJECTED','bad'):''}</div></div>`;
+      const optsHtml = opts.length? opts.map((o,idx)=>{
+        const rob = o.robust || {};
+        return `<div class="option">
+          <h3>[${idx}] ${esc(o.label)} ${o.substituted_for?pill('SUBSTITUTE for '+o.substituted_for,'warn'):''}</h3>
+          <div class="kvs">
+            <span>Warehouse: <b>${esc(o.warehouse)}</b></span>
+            <span>Path: <b>${esc((o.path||[]).join(' → '))}</b></span>
+            <span>Time: <b>${esc(o.hours)}h</b></span>
+            <span>Cost: <b>$${esc(o.cost_k)}k</b></span>
+            <span>Risk: <b>${esc(o.risk)}</b></span>
+            <span>P90: <b>${esc(rob.p90_hours ?? '-')}h</b></span>
+            <span>Success: <b>${esc(rob.success_probability ?? '-')}</b></span>
+            <span>Verified: <b class="${o.verified?'good':'bad'}">${esc(o.verified)}</b></span>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button ${approved||rejected?'disabled':''} onclick="approve('${esc(ship)}',${idx})">Approve</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted">No feasible verified options.</div>';
+      const rejectBtn = (!approved && !rejected) ? `<div class="row" style="margin-top:8px"><button class="danger" onclick="rejectShip('${esc(ship)}')">Reject shipment options</button></div>` : '';
+      return head + optsHtml + rejectBtn;
+    }).join('<hr style="border:0;border-top:1px solid var(--line);margin:12px 0"/>');
+  }
+  // rejected
+  if(!state.guardian_rejected.length){ $('rejected').innerHTML='<div class="muted">None. All inbound events passed Guardian or none received.</div>'; }
+  else {
+    $('rejected').innerHTML = state.guardian_rejected.map(e=>`<div class="option"><b>${esc(e.event)}</b> <span class="bad">REJECTED</span><div class="small muted">trust=${esc(e.trust)}; reasons=${esc((e.reasons||[]).join('; '))}</div></div>`).join('');
+  }
+  // approvals
+  const appr = Object.entries(state.approved||{});
+  const rej = Object.entries(state.rejected_shipments||{});
+  $('approvals').innerHTML = (appr.length||rej.length) ? appr.map(([s,o])=>`<div>${pill('APPROVED','good')} <b>${esc(s)}</b> → ${esc(o.label)} (${esc((o.path||[]).join('→'))})</div>`).join('') + rej.map(([s,r])=>`<div>${pill('REJECTED','bad')} <b>${esc(s)}</b> — ${esc(r)}</div>`).join('') : '<div class="muted">No human decisions yet.</div>';
+}
+async function approve(shipment, option_index){
+  if(!confirm('Approve '+shipment+' option '+option_index+'? This records a human-approved order in the audit log.')) return;
+  const r = await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shipment, option_index})});
+  const j = await r.json();
+  if(!r.ok){ alert('Approval blocked: '+JSON.stringify(j.detail||j)); }
+  await load();
+}
+async function rejectShip(shipment){
+  const reason = prompt('Reason for rejection (recorded in audit):','rejected by officer');
+  if(reason===null) return;
+  const r = await fetch('/api/reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shipment, reason})});
+  await load();
+}
+$('refreshBtn').onclick=load;
+$('resetBtn').onclick=async()=>{await fetch('/api/reset',{method:'POST'}); await load();};
+$('themeBtn').onclick=()=>{
+  const t = document.documentElement.getAttribute('data-theme')==='light' ? '' : 'light';
+  if(t) document.documentElement.setAttribute('data-theme',t); else document.documentElement.removeAttribute('data-theme');
+  localStorage.setItem('aegis-theme',t||'dark');
+};
+(function(){ const t=localStorage.getItem('aegis-theme'); if(t==='light') document.documentElement.setAttribute('data-theme','light'); })();
+load().catch(e=>{$('plans').innerHTML='<div class="bad">Failed to load: '+esc(e.message)+'</div>';});
+</script>
+</body>
+</html>
