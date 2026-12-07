@@ -47,8 +47,12 @@ class ApiTests(unittest.TestCase):
     def test_approve_invalid_index(self):
         state = self.client.get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
+        # out of schema range -> Pydantic validation error (422)
         r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 999})
-        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.status_code, 422)
+        # in-range but invalid for this shipment -> business rule error (400)
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 20})
+        self.assertEqual(r2.status_code, 400)
 
     def test_reject_endpoint(self):
         state = self.client.get("/api/state").json()
