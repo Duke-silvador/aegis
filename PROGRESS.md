@@ -29,3 +29,8 @@
 - Files changed: `aegis/fusion.py` (new), `aegis/threat_monitor.py` (uses confidence/sources), `aegis/orchestrator.py` (fusion step), `tests/test_fusion.py` (new)
 - Tests: 28 passed, 2 skipped
 - Decisions: Dedupe key is (node,type); trust combined with noisy-or into `confidence`; threat monitor carries confidence/sources. Fusion is deterministic and auditable.
+
+## Task 7 (T7) - Robust optimization
+- Files changed: `aegis/robust.py` (new), `aegis/orchestrator.py` (ranks verified options), `tests/test_robust.py` (new)
+- Tests: 31 passed, 2 skipped
+- Decisions: Monte Carlo (seeded) samples delay multiplier uniformly [1,1+delay_spread] and success Bernoulli on aggregate route risk. Reports expected_hours, p90_hours, success_probability. Ranking: success desc, P90 asc, cost asc. Evaluation only; no hard-constraint changes.

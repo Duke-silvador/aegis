@@ -1,6 +1,6 @@
 """Orchestrator: runs the pipeline. Never changes orders itself; only a human approval does."""
 from .audit import AuditLog
-from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution, fusion
+from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution, fusion, robust
 from .simdata import sample_events
 
 def run(events=None, approver=None):
@@ -22,7 +22,8 @@ def run(events=None, approver=None):
             if substituted:
                 audit.record("substitution", "substitute_selected", {
                     "shipment": row["shipment"], "requested_niin": row["niin"], "used_niin": used_niin})
-            plans[row["shipment"]] = simulator.simulate_all(opts, blocked, audit)
+            verified = simulator.simulate_all(opts, blocked, audit)
+            plans[row["shipment"]] = robust.rank_options(verified)
     result = {"disruptions": disruptions, "impact": imp, "plans": plans, "approved": {}, "audit": audit}
     for ship, opts in plans.items():
         choice = approver(ship, opts) if approver else None   # None = waiting for human
