@@ -24,3 +24,8 @@
 - Files changed: `aegis/substitution.py` (new), `aegis/orchestrator.py` (uses substitution), `tests/test_substitution.py` (new)
 - Tests: 24 passed, 2 skipped
 - Decisions: Try primary NIIN first; if no feasible plan, try catalog alternates in order. Substituted options labeled `SUBSTITUTE-<OBJECTIVE>` and carry `substituted_for`. Audit logs substitution events. Hard constraints unchanged.
+
+## Task 6 (T6) - Intel Fusion
+- Files changed: `aegis/fusion.py` (new), `aegis/threat_monitor.py` (uses confidence/sources), `aegis/orchestrator.py` (fusion step), `tests/test_fusion.py` (new)
+- Tests: 28 passed, 2 skipped
+- Decisions: Dedupe key is (node,type); trust combined with noisy-or into `confidence`; threat monitor carries confidence/sources. Fusion is deterministic and auditable.

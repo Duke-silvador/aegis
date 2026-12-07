@@ -1,13 +1,15 @@
 """Orchestrator: runs the pipeline. Never changes orders itself; only a human approval does."""
 from .audit import AuditLog
-from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution
+from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution, fusion
 from .simdata import sample_events
 
 def run(events=None, approver=None):
     audit = AuditLog()
     events = events if events is not None else sample_events()
     clean = guardian.filter_events(events, audit)
-    disruptions = threat_monitor.to_disruptions(clean, audit)
+    fused = fusion.fuse_events(clean)
+    audit.record("fusion", "fused", {"input": len(clean), "output": len(fused), "nodes": [e["node"] for e in fused]})
+    disruptions = threat_monitor.to_disruptions(fused, audit)
     imp = impact.analyze(disruptions, audit)
     blocked = set(imp["blocked_nodes"])
     plans = {}
