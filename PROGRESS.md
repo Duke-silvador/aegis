@@ -19,3 +19,8 @@
 - Files changed: `aegis/capacity.py` (new), `aegis/simdata.py` (added `MODE_CAPACITY`), `aegis/solver.py` (capacity-aware graph/edges/shortest/plan), `tests/test_capacity.py` (new)
 - Tests: 21 passed, 2 skipped
 - Decisions: Capacity is a hard constraint per mode (sea=100, air=8, road=20 synthetic). Edges exceeding qty capacity are excluded from graph/model. Backward-compatible optional `mode_capacity` arg.
+
+## Task 5 (T5) - Substitution agent
+- Files changed: `aegis/substitution.py` (new), `aegis/orchestrator.py` (uses substitution), `tests/test_substitution.py` (new)
+- Tests: 24 passed, 2 skipped
+- Decisions: Try primary NIIN first; if no feasible plan, try catalog alternates in order. Substituted options labeled `SUBSTITUTE-<OBJECTIVE>` and carry `substituted_for`. Audit logs substitution events. Hard constraints unchanged.
