@@ -44,3 +44,8 @@
 - Files changed: `api/__init__.py` (new), `api/main.py` (new), `api/index.html` (new), `tests/test_api.py` (new), `BLOCKERS.md` (updated)
 - Tests: 39 passed, 7 skipped (5 API tests skipped due to local FastAPI/Starlette version mismatch; 2 OR-Tools)
 - Decisions: FastAPI serves state/approve/reject/audit/reset endpoints and a plain HTML/JS SPA (no build step). Approval endpoint re-verifies option via simulator before recording human approval to audit; stale/invalid options return 409. Persistence to SQLite is best-effort. Dark/light mode + mobile-friendly layout.
+
+## Task 10 (T10) - Red-team suite + guardian hardening + SECURITY doc
+- Files changed: `aegis/guardian.py` (hardened), `tests/test_redteam.py` (new, 31 cases), `docs/SECURITY.md` (new)
+- Tests: 70 passed, 7 skipped
+- Decisions: Guardian now normalizes Unicode NFKC, strips zero-width/control chars, collapses whitespace, enforces length limits, rejects bool severity, checks metadata for injection, and rejects duplicate event IDs (flood/replay). SECURITY.md maps OWASP LLM Top 10 honestly with gaps.
