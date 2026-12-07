@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - AEGIS_DB_PATH=/app/data/aegis.db
+      # Optional LLM explainer (leave unset for deterministic mock):
+      # - LLM_PROVIDER=mock
+      # - ANTHROPIC_API_KEY=
+      # - OLLAMA_HOST=http://host.docker.internal:11434
+    volumes:
+      - aegis_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  aegis_data:

@@ -59,3 +59,8 @@
 - Files changed: `aegis/explain.py` (new), `tests/test_explain.py` (new)
 - Tests: 78 passed, 7 skipped
 - Decisions: Default deterministic template (no key). Optional providers via env (`LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `OLLAMA_HOST`); any provider failure falls back to template. Output is sanitized, length-limited, display-only, never used by solver/orchestrator.
+
+## Task 13 (T11) - Docker + CI
+- Files changed: `Dockerfile` (new), `docker-compose.yml` (new), `.dockerignore` (new), `.github/workflows/ci.yml` (new), `BLOCKERS.md` (updated)
+- Tests: 78 passed, 7 skipped (no new tests; config validated)
+- Decisions: Docker image runs FastAPI with uvicorn as non-root user and healthcheck. Compose mounts a volume for SQLite. CI runs unittest on Python 3.11/3.12 and a compileall lint job. `docker compose config` validated locally.
