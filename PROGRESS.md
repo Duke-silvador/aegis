@@ -54,3 +54,8 @@
 - Files changed: `aegis/feeds/__init__.py` (new), `aegis/feeds/open_meteo.py` (new), `aegis/simdata.py` (added NODE_COORDS), `tests/test_open_meteo.py` (new), `.gitignore` (cache)
 - Tests: 74 passed, 7 skipped
 - Decisions: Uses stdlib urllib (no API key). Returns raw events that must pass guardian; source is weather_api. Cache with TTL + file cache; offline fallback to synthetic weather event. Tests mock HTTP fetcher.
+
+## Task 12 (T9) - LLM explainer
+- Files changed: `aegis/explain.py` (new), `tests/test_explain.py` (new)
+- Tests: 78 passed, 7 skipped
+- Decisions: Default deterministic template (no key). Optional providers via env (`LLM_PROVIDER`, `ANTHROPIC_API_KEY`, `OLLAMA_HOST`); any provider failure falls back to template. Output is sanitized, length-limited, display-only, never used by solver/orchestrator.
