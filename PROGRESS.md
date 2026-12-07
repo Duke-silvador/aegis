@@ -14,3 +14,8 @@
 - Files changed: `aegis/priority.py` (new), `aegis/orchestrator.py` (uses priority-weighted objectives per shipment), `tests/test_priority.py` (new)
 - Tests: 17 passed, 2 skipped
 - Decisions: Priority 1/2/3 multipliers scale time/risk weights (1.5/1.0/0.75), cost weight unchanged. Hard constraints unaffected; only scoring changes. Orchestrator picks highest urgency (lowest numeric priority) among impacted rows for a shipment.
+
+## Task 4 (T4) - Transport Capacity agent
+- Files changed: `aegis/capacity.py` (new), `aegis/simdata.py` (added `MODE_CAPACITY`), `aegis/solver.py` (capacity-aware graph/edges/shortest/plan), `tests/test_capacity.py` (new)
+- Tests: 21 passed, 2 skipped
+- Decisions: Capacity is a hard constraint per mode (sea=100, air=8, road=20 synthetic). Edges exceeding qty capacity are excluded from graph/model. Backward-compatible optional `mode_capacity` arg.

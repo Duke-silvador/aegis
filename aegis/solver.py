@@ -1,16 +1,22 @@
 """Route + warehouse optimizer. HARD constraints: restricted zones and blocked nodes are never used.
 Pure-Python Dijkstra is the default/fallback. Optional OR-Tools CP-SAT backend (plan_ortools)."""
 import heapq
-from .simdata import EDGES, STOCK, DESTINATION
+from .simdata import EDGES, STOCK, DESTINATION, MODE_CAPACITY
 
 OBJECTIVES = {"FASTEST": (1.0, 0.02, 0.1), "SAFEST": (0.1, 0.02, 3.0), "BALANCED": (0.5, 0.05, 1.0)}  # hours, cost_k, risk
 BIG_M = 10**6
 
 
-def _graph(blocked):
+def _mode_ok(mode, qty, mode_capacity=None):
+    cap = (mode_capacity or MODE_CAPACITY).get(mode, 0)
+    return qty is None or qty <= cap
+
+
+def _graph(blocked, qty=None, mode_capacity=None):
     g = {}
     for a, b, mode, h, c, r, restricted in EDGES:
         if restricted or a in blocked or b in blocked: continue   # HARD constraint
+        if not _mode_ok(mode, qty, mode_capacity): continue       # HARD capacity constraint
         g.setdefault(a, []).append((b, mode, h, c, r))
     return g
 
@@ -18,8 +24,8 @@ def _graph(blocked):
 def _score(w, h, c, r): return w[0] * h + w[1] * c + w[2] * r * 10
 
 
-def shortest(src, dst, blocked, w):
-    g = _graph(blocked)
+def shortest(src, dst, blocked, w, qty=None, mode_capacity=None):
+    g = _graph(blocked, qty=qty, mode_capacity=mode_capacity)
     pq, done = [(0.0, src, [src], [], 0, 0)], set()
     while pq:
         s, n, path, risks, hrs, cost = heapq.heappop(pq)
@@ -35,17 +41,17 @@ def shortest(src, dst, blocked, w):
     return None
 
 
-def _feasible_edges(blocked):
-    """Edges allowed by hard constraints."""
+def _feasible_edges(blocked, qty=None, mode_capacity=None):
+    """Edges allowed by hard constraints (restricted/blocked/capacity)."""
     return [(a, b, mode, h, c, r) for a, b, mode, h, c, r, restricted in EDGES
-            if not restricted and a not in blocked and b not in blocked]
+            if not restricted and a not in blocked and b not in blocked and _mode_ok(mode, qty, mode_capacity)]
 
 
 def _feasible_warehouses(niin, qty, blocked):
     return [wh for wh, q in STOCK.get(niin, {}).items() if q >= qty and wh not in blocked]
 
 
-def plan_dijkstra(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None):
+def plan_dijkstra(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None, mode_capacity=None):
     """Up to 3 distinct, stock-feasible options (one per objective) using Dijkstra."""
     objectives = objectives or OBJECTIVES
     stock = stock or STOCK
@@ -54,7 +60,7 @@ def plan_dijkstra(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=N
         best = None
         for wh, q in stock.get(niin, {}).items():
             if q < qty or wh in blocked: continue
-            r = shortest(wh, dest, blocked, w)
+            r = shortest(wh, dest, blocked, w, qty=qty, mode_capacity=mode_capacity)
             if r:
                 sc = _score(w, r["hours"], r["cost_k"], r["risk"])
                 if best is None or sc < best[0]: best = (sc, wh, r)
@@ -64,15 +70,15 @@ def plan_dijkstra(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=N
     return options
 
 
-def plan_ortools(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None):
+def plan_ortools(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None, mode_capacity=None):
     """OR-Tools CP-SAT backend. Selects warehouse + route minimizing weighted objective.
-    HARD constraints: restricted/blocked edges are excluded from the model (never selectable).
+    HARD constraints: restricted/blocked/capacity-infeasible edges are excluded from the model.
     Raises ImportError if ortools is not installed."""
     from ortools.sat.python import cp_model  # type: ignore
 
     objectives = objectives or OBJECTIVES
     stock = stock or STOCK
-    edges = _feasible_edges(blocked)
+    edges = _feasible_edges(blocked, qty=qty, mode_capacity=mode_capacity)
     warehouses = [wh for wh, q in stock.get(niin, {}).items() if q >= qty and wh not in blocked]
     if not warehouses or not edges:
         return []
@@ -155,12 +161,12 @@ def plan_ortools(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=No
     return options
 
 
-def plan(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None, prefer_ortools=True):
+def plan(niin, qty, blocked, dest=DESTINATION, objectives=None, stock=None, prefer_ortools=True, mode_capacity=None):
     """Up to 3 distinct, stock-feasible options (one per objective).
     Uses OR-Tools CP-SAT when available (prefer_ortools=True), else Dijkstra fallback."""
     if prefer_ortools:
         try:
-            return plan_ortools(niin, qty, blocked, dest=dest, objectives=objectives, stock=stock)
+            return plan_ortools(niin, qty, blocked, dest=dest, objectives=objectives, stock=stock, mode_capacity=mode_capacity)
         except ImportError:
             pass
-    return plan_dijkstra(niin, qty, blocked, dest=dest, objectives=objectives, stock=stock)
+    return plan_dijkstra(niin, qty, blocked, dest=dest, objectives=objectives, stock=stock, mode_capacity=mode_capacity)

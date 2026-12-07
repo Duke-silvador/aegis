@@ -25,6 +25,8 @@ STOCK = {  # niin -> {warehouse: qty}
     "015550001": {"DEPOT_A": 0, "DEPOT_B": 3, "DEPOT_C": 20},
     "016000222": {"DEPOT_A": 5, "DEPOT_B": 0, "DEPOT_C": 0},
 }
+# Transport capacity per mode (synthetic max qty per move). Hard constraint.
+MODE_CAPACITY = {"sea": 100, "air": 8, "road": 20}
 CATALOG = {
     "014567890": {"nsn": "1560-01-456-7890", "name": "Hydraulic actuator (FICTIONAL)", "alt_niin": ["015550001"]},
     "015550001": {"nsn": "1560-01-555-0001", "name": "Hydraulic actuator, alt (FICTIONAL)", "alt_niin": ["014567890"]},
