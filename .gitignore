@@ -1,4 +1,4 @@
-__pycache__/
+﻿__pycache__/
 *.pyc
 *.pyo
 .env
@@ -21,4 +21,8 @@ aegis-log/
 {aegis,tests,docs}/
 
 .cache_open_meteo.json
+
+
+.cache/
+.cache_*.json
 
