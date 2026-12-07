@@ -64,3 +64,9 @@
 - Files changed: `Dockerfile` (new), `docker-compose.yml` (new), `.dockerignore` (new), `.github/workflows/ci.yml` (new), `BLOCKERS.md` (updated)
 - Tests: 78 passed, 7 skipped (no new tests; config validated)
 - Decisions: Docker image runs FastAPI with uvicorn as non-root user and healthcheck. Compose mounts a volume for SQLite. CI runs unittest on Python 3.11/3.12 and a compileall lint job. `docker compose config` validated locally.
+
+## Task 14 - Final polish
+- Files changed: `README.md` (rewritten), `docs/ARCHITECTURE.md` (updated), `docs/TASKS.md` (marked DONE/SKIPPED), `LICENSE` (new), `PROGRESS.md` (updated)
+- Tests: 78 passed, 7 skipped (`python -m unittest discover -s tests -t .`)
+- Smoke: `python main.py --auto-wait` OK (E1/E2 accepted, E3/E4 rejected by Guardian, audit chain valid)
+- Decisions: Documented honest limitations and synthetic-only scope. README includes mermaid diagram, Windows/Docker quickstart, env vars, screenshots placeholder.

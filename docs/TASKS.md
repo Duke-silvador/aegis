@@ -1,20 +1,29 @@
-# TASKS FOR OPENCODE (in priority order)
-Rule for every task: keep `python3 -m unittest discover -s tests -t .` green; add tests for new code; do not weaken hard constraints; commit per task.
+# TASKS
 
-## Phase 1 - Core upgrades
-T1. **OR-Tools backend** in `aegis/solver.py`: implement `plan_ortools()` (MILP/CP-SAT: choose warehouse + route, min weighted time/cost/risk, restricted edges forbidden, stock capacity constraint). Keep `plan()` as fallback if ortools is missing. Test: both backends give no restricted edges and same feasibility.
-T2. **Dashboard**: FastAPI app `api/main.py` (+ simple HTML/Next.js page) showing disruptions, affected platforms, top-3 options per shipment, Approve button -> POST /approve. Approval must write to audit log.
-T3. **Mission Priority agent** `aegis/priority.py`: weight platforms by priority in solver objective.
-T4. **Transport Capacity agent** `aegis/capacity.py`: add vessel/aircraft capacity to simdata and as constraint in solver.
-T5. **Substitution agent** `aegis/substitution.py`: use CATALOG alt_niin to suggest alternates when primary stock is insufficient.
-T6. **Intel Fusion** `aegis/fusion.py`: dedupe events per node, combine source trust into a confidence score.
+Rule: keep `python -m unittest discover -s tests -t .` green; add tests for new code; do not weaken hard constraints; commit per task.
 
-## Phase 2 - Robustness
-T7. Robust/stochastic optimization: scenario sampling over risk and delay, report worst-case and expected values.
-T8. Persistence: SQLite (then PostgreSQL) for stock/BOM/audit; Alembic migrations.
-T9. LLM layer (Claude API or Ollama) ONLY for explanations/summaries for the officer; LLM output must never feed the solver or orders. Key from env var.
-T10. Red-team test suite: 20+ injection/tampering cases; add OWASP LLM Top 10 mapping doc.
-T11. Dockerfile + docker-compose + GitHub Actions CI (tests on every push).
+## Status
 
-## Phase 3 - Optional stack (from the tech list; add only if time)
-Guardrails (NeMo/Guardrails AI), OpenTelemetry tracing, Redis/queue for live feeds, PostGIS/H3 for geo-restricted zones, Neo4j for BOM graph, RAGAS/DeepEval for evaluating LLM text, Kubernetes manifests (K3s).
+| Task | Status | Notes |
+|---|---|---|
+| 1. AGENTS.md, README Windows fix, requirements | DONE | Baseline repo initialized; stdlib core preserved. |
+| T1. OR-Tools backend in solver | DONE | `plan_ortools()` CP-SAT + Dijkstra fallback. OR-Tools tests skip if package missing. |
+| T3. Mission Priority agent | DONE | `aegis/priority.py` weights time/risk by priority; scoring only. |
+| T4. Transport Capacity agent | DONE | `aegis/capacity.py` + `MODE_CAPACITY`; hard constraint in solver. |
+| T5. Substitution agent | DONE | `aegis/substitution.py`; alternate NIIN labeled `SUBSTITUTE-*`. |
+| T6. Intel Fusion | DONE | `aegis/fusion.py`; dedupe per node/type, noisy-or confidence. |
+| T7. Robust optimization | DONE | `aegis/robust.py`; seeded Monte Carlo expected/P90/success; ranking. |
+| T8. Persistence | DONE | SQLite + versioned SQL migrations in `aegis/migrations/`; simdata seed. |
+| T2. Dashboard | DONE | FastAPI + plain HTML/JS SPA; approve/reject/audit endpoints; simulator re-verification before approval. |
+| T10. Red-team suite + SECURITY | DONE | 25+ cases in `tests/test_redteam.py`; guardian hardened; `docs/SECURITY.md`. |
+| 11. Live weather feed | DONE (optional) | Open-Meteo (no key), cache, offline fallback; mocked HTTP tests. |
+| T9. LLM explainer | DONE | Deterministic template default; optional Ollama/Anthropic; display-only. |
+| T11. Docker + CI | DONE | Dockerfile/compose/CI added; compose config validated; image build not runtime-verified in this session. |
+| 14. Final polish | DONE | README/ARCHITECTURE/TASKS/LICENSE updated; limitations documented. |
+
+## Remaining / future (not required now)
+- Real auth/RBAC for dashboard (SKIPPED: demo scope).
+- SBOM + dependency scanning in CI (SKIPPED: can be added; not verified here).
+- Real signed/provenanced feeds (SKIPPED: synthetic demo).
+- Postgres/PostGIS/Neo4j/K8s (SKIPPED: optional, not needed for prototype).
+- Full OR-Tools runtime in CI image (SKIPPED: package optional; fallback tested).
