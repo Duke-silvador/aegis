@@ -1,0 +1,23 @@
+"""Orchestrator: runs the pipeline. Never changes orders itself; only a human approval does."""
+from .audit import AuditLog
+from . import guardian, threat_monitor, impact, solver, simulator
+from .simdata import sample_events
+
+def run(events=None, approver=None):
+    audit = AuditLog()
+    events = events if events is not None else sample_events()
+    clean = guardian.filter_events(events, audit)
+    disruptions = threat_monitor.to_disruptions(clean, audit)
+    imp = impact.analyze(disruptions, audit)
+    blocked = set(imp["blocked_nodes"])
+    plans = {}
+    for row in imp["affected"]:
+        if row["critical"] and row["shipment"] not in plans:
+            plans[row["shipment"]] = simulator.simulate_all(solver.plan(row["niin"], row["qty_needed"], blocked), blocked, audit)
+    result = {"disruptions": disruptions, "impact": imp, "plans": plans, "approved": {}, "audit": audit}
+    for ship, opts in plans.items():
+        choice = approver(ship, opts) if approver else None   # None = waiting for human
+        if choice is not None:
+            audit.record("human_officer", "APPROVED", {"shipment": ship, "option": opts[choice]["label"]})
+            result["approved"][ship] = opts[choice]
+    return result

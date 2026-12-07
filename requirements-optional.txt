@@ -1,0 +1,11 @@
+# Optional extras (graceful fallback when missing)
+
+# T1: OR-Tools solver backend (CP-SAT/MILP)
+ortools>=9.9
+
+# T2/T9 dashboard API
+fastapi>=0.111
+uvicorn>=0.30
+
+# Live weather feed (Open-Meteo) / API tests
+httpx>=0.27

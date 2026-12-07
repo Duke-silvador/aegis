@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+.env.*
+!.env.example
+audit.jsonl
+.venv/
+venv/
+*.sqlite
+*.sqlite3
+*.db
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+# accidental nested/junk folders
+aegis-log/
+{aegis,tests,docs}/

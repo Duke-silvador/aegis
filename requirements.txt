@@ -1,0 +1,5 @@
+# Core runtime is stdlib-only: no required third-party packages.
+# The app and tests run with just Python 3.11+.
+#
+# Optional extras (install only what you need):
+#   pip install -r requirements-optional.txt
