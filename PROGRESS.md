@@ -109,3 +109,8 @@
 - Files: `Dockerfile` (multi-stage, non-root), `docker-compose.yml` hardened earlier (read-only, cap_drop, no-new-privileges) + Keycloak profile, `.dockerignore` (new), `.github/workflows/ci.yml` (SBOM CycloneDX, hadolint, Trivy, cosign install/keyless documented), `docs/SUPPLY-CHAIN.md` (new), `.gitignore` (sbom artifacts)
 - Tests: 104 passed, 0 skipped
 - Decisions: Honest/non-certifying. Cosign keyless signing requires registry push by digest (documented). Trivy reports HIGH/CRITICAL without failing build. Runtime uses hardened slim multi-stage (distroless-style intent) for Python compatibility.
+
+## Hardening 7 - Air-gapped/offline mode
+- Files: `aegis/feeds/open_meteo.py` (AEGIS_OFFLINE guard, no outbound call; cache path env), `aegis/explain.py` (AEGIS_OFFLINE forces template/mock, no network), `tests/test_offline.py` (new)
+- Tests: 107 passed, 0 skipped
+- Decisions: Offline mode disables all outbound network feed calls and forces deterministic template explainer; tests monkeypatch urlopen/fetcher to prove no outbound calls attempted.
