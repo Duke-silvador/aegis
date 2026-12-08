@@ -114,3 +114,8 @@
 - Files: `aegis/feeds/open_meteo.py` (AEGIS_OFFLINE guard, no outbound call; cache path env), `aegis/explain.py` (AEGIS_OFFLINE forces template/mock, no network), `tests/test_offline.py` (new)
 - Tests: 107 passed, 0 skipped
 - Decisions: Offline mode disables all outbound network feed calls and forces deterministic template explainer; tests monkeypatch urlopen/fetcher to prove no outbound calls attempted.
+
+## Hardening 8 - DDIL store-and-forward + CRDT sync
+- Files: `aegis/ddil.py` (new), `tests/test_ddil.py` (new)
+- Tests: 111 passed, 0 skipped
+- Decisions: SQLite outbox; G-Set for events (idempotent dedupe), LWW-register for per-shipment approvals (ts then deterministic lexical tie-break). Partition/reconcile tests prove convergence and deterministic conflict resolution.
