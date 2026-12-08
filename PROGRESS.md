@@ -94,3 +94,8 @@
 - Files: `aegis/policy.py` (new), `aegis/audit.py` (classification on every record), `aegis/guardian.py` (labels rejected as SYNTHETIC-RESTRICTED), `tests/test_policy.py` (new)
 - Tests: 90 passed, 0 skipped
 - Decisions: Synthetic labels only (UNCLASSIFIED-SYNTHETIC, SYNTHETIC-RESTRICTED). Python ABAC dominance rule; optional OPA HTTP backend with graceful fallback. Every audit record carries classification.
+
+## Hardening 4 - Auth (JWT) + two-person rule
+- Files: `aegis/auth.py` (new), `api/main.py` (JWT role checks, dev token endpoint dev-only, two-person approval), `api/index.html` (token UI), `tests/test_auth.py` (new), `tests/test_api.py` (updated for auth + stronger two-person rule), `docker-compose.yml` (optional Keycloak profile, hardened runtime opts), `.env.example`
+- Tests: 99 passed, 0 skipped
+- Decisions: PyJWT when available with stdlib HS256 fallback; local HS256 dev fallback ONLY when AEGIS_DEV_AUTH=1; no shared officer token; /api/dev/token issues per-subject tokens only in dev mode; two-person rule requires two distinct approvers before final APPROVED audit record.

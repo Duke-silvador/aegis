@@ -9,3 +9,12 @@ uvicorn>=0.30
 
 # Live weather feed (Open-Meteo) / API tests
 httpx>=0.27
+
+# Auth (JWT validation). Falls back to stdlib HS256 when unavailable in dev mode.
+PyJWT>=2.8
+
+# Audit signing (Ed25519) / supply-chain tooling
+cryptography>=42.0
+
+# SBOM generation (CI/tooling)
+cyclonedx-bom>=4.0

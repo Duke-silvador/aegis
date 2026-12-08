@@ -1,23 +1,42 @@
 """Hash-chained audit log: any edit to history breaks verification.
-Each record carries a synthetic classification label (default UNCLASSIFIED-SYNTHETIC)."""
+Each record carries a synthetic classification label (default UNCLASSIFIED-SYNTHETIC).
+Entries are signed with Ed25519 when a signing key is available (cryptography lib).
+verify() checks hash chain AND signatures (when present)."""
 import hashlib, json, time
+from aegis.crypto_sign import load_private_key, public_key_b64, sign_hash, verify_signature, HAS_CRYPTO
 
 def _h(b): return hashlib.sha256(json.dumps(b, sort_keys=True, default=str).encode()).hexdigest()
 
 class AuditLog:
-    def __init__(self): self.entries = []
+    def __init__(self, signing_key=None):
+        self.entries = []
+        self._signing_key = signing_key if signing_key is not None else load_private_key()
+        self._pub = public_key_b64(self._signing_key)
+
     def record(self, agent, action, data, classification="UNCLASSIFIED-SYNTHETIC"):
         prev = self.entries[-1]["hash"] if self.entries else "GENESIS"
         body = {"ts": round(time.time(), 3), "agent": agent, "action": action, "data": data,
                 "classification": classification, "prev": prev}
         body["hash"] = _h(body)
+        sig = sign_hash(self._signing_key, body["hash"])
+        if sig:
+            body["sig"] = sig
+            body["sig_alg"] = "Ed25519"
+            body["pub"] = self._pub
         self.entries.append(body)
+
     def verify(self):
         prev = "GENESIS"
         for e in self.entries:
-            if e["prev"] != prev or e["hash"] != _h({k: v for k, v in e.items() if k != "hash"}): return False
+            expected = _h({k: v for k, v in e.items() if k not in ("hash", "sig", "sig_alg", "pub")})
+            if e["prev"] != prev or e["hash"] != expected:
+                return False
+            if "sig" in e:
+                if not e.get("pub") or not verify_signature(e["pub"], e["hash"], e["sig"]):
+                    return False
             prev = e["hash"]
         return True
+
     def dump(self, path):
         with open(path, "w") as f:
             for e in self.entries: f.write(json.dumps(e, default=str) + "\n")
