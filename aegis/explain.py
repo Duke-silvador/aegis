@@ -78,6 +78,8 @@ def _call_anthropic(prompt: str) -> str:
 
 
 def _select_provider():
+    if os.environ.get("AEGIS_OFFLINE") == "1":
+        return "mock"  # air-gapped: no outbound network calls
     p = (os.environ.get("LLM_PROVIDER") or "").strip().lower()
     if p in {"mock", "template", "none"}:
         return "mock"

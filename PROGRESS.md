@@ -104,3 +104,8 @@
 - Files: `aegis/crypto_sign.py` (new), `aegis/audit.py` (Ed25519 signatures + verify hash chain AND signatures), `tests/test_audit_signed.py` (new), `requirements-optional.txt` (cryptography/PyJWT/cyclonedx-bom)
 - Tests: 104 passed, 0 skipped
 - Decisions: Ed25519 via `cryptography`; key from env/file or ephemeral demo key; signatures stored per entry; verify() fails on bad hash or bad/missing-valid signature; never commit keys.
+
+## Hardening 6 - Supply chain (SBOM/scan/signing/hardened container)
+- Files: `Dockerfile` (multi-stage, non-root), `docker-compose.yml` hardened earlier (read-only, cap_drop, no-new-privileges) + Keycloak profile, `.dockerignore` (new), `.github/workflows/ci.yml` (SBOM CycloneDX, hadolint, Trivy, cosign install/keyless documented), `docs/SUPPLY-CHAIN.md` (new), `.gitignore` (sbom artifacts)
+- Tests: 104 passed, 0 skipped
+- Decisions: Honest/non-certifying. Cosign keyless signing requires registry push by digest (documented). Trivy reports HIGH/CRITICAL without failing build. Runtime uses hardened slim multi-stage (distroless-style intent) for Python compatibility.

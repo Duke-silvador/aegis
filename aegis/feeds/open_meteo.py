@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import json
 import time
+import os
 import urllib.request
 from pathlib import Path
 
 from ..simdata import NODE_COORDS
 
-CACHE_PATH = Path(".cache_open_meteo.json")
+CACHE_PATH = Path(os.environ.get("AEGIS_WEATHER_CACHE", ".cache_open_meteo.json"))
 CACHE_TTL_SECONDS = 600
 
 
@@ -48,12 +49,25 @@ def _fetch_json(url, timeout=5):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def offline_mode() -> bool:
+    return os.environ.get("AEGIS_OFFLINE") == "1"
+
+
 def weather_event_for_node(node, coords=None, fetcher=None, cache_path=CACHE_PATH, ttl=CACHE_TTL_SECONDS):
     """Fetch current weather and convert to a raw disruption-like event.
     Never bypasses guardian; caller must validate."""
     coords = coords or NODE_COORDS
     if node not in coords:
         return None
+    if offline_mode():
+        return {
+            "id": f"WX-{node}-OFFLINE",
+            "source": "weather_api",
+            "type": "weather",
+            "node": node,
+            "severity": 0.2,
+            "detail": "AEGIS_OFFLINE=1: synthetic weather event (no outbound network).",
+        }
     cached = _cache_get(node, cache_path=cache_path, ttl=ttl)
     if cached:
         return cached
