@@ -26,3 +26,7 @@ aegis-log/
 .cache/
 .cache_*.json
 
+
+sbom*.json
+sbom*.xml
+

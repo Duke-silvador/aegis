@@ -4,37 +4,78 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-
       - name: Install optional deps
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-optional.txt
-
       - name: Run unit tests
-        run: python -m unittest discover -s tests -t .
+        run: python -m unittest discover -s tests -t . -v
 
   lint:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Compile check
-        run: python -m compileall aegis api tests main.py
+        run: python -m compileall aegis api main.py
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # for keyless cosign (when pushing images)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps for SBOM
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-optional.txt
+      - name: Generate SBOM (CycloneDX)
+        run: |
+          cyclonedx-py environment --output-format JSON --output-file sbom.cdx.json
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+      - name: Hadolint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+      - name: Build image for scan
+        run: docker build -t aegis-log:ci .
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: aegis-log:ci
+          format: table
+          exit-code: '0'  # report findings; do not falsely claim zero-risk
+          severity: 'CRITICAL,HIGH'
+      - name: Cosign install
+        uses: sigstore/cosign-installer@v3.7.0
+      - name: Cosign sign (keyless) - only on push to main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          echo "Keyless signing requires pushing image to a registry. This workflow builds locally for scan."
+          echo "To sign in production: push image to GHCR, then: cosign sign --yes ghcr.io/<owner>/aegis@<digest>"

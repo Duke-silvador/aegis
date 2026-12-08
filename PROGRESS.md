@@ -99,3 +99,8 @@
 - Files: `aegis/auth.py` (new), `api/main.py` (JWT role checks, dev token endpoint dev-only, two-person approval), `api/index.html` (token UI), `tests/test_auth.py` (new), `tests/test_api.py` (updated for auth + stronger two-person rule), `docker-compose.yml` (optional Keycloak profile, hardened runtime opts), `.env.example`
 - Tests: 99 passed, 0 skipped
 - Decisions: PyJWT when available with stdlib HS256 fallback; local HS256 dev fallback ONLY when AEGIS_DEV_AUTH=1; no shared officer token; /api/dev/token issues per-subject tokens only in dev mode; two-person rule requires two distinct approvers before final APPROVED audit record.
+
+## Hardening 5 - Signed audit (Ed25519)
+- Files: `aegis/crypto_sign.py` (new), `aegis/audit.py` (Ed25519 signatures + verify hash chain AND signatures), `tests/test_audit_signed.py` (new), `requirements-optional.txt` (cryptography/PyJWT/cyclonedx-bom)
+- Tests: 104 passed, 0 skipped
+- Decisions: Ed25519 via `cryptography`; key from env/file or ephemeral demo key; signatures stored per entry; verify() fails on bad hash or bad/missing-valid signature; never commit keys.
