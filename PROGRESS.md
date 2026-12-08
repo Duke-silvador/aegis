@@ -79,3 +79,8 @@
 - OR-Tools: `plan_ortools` ran; both dijkstra and ortools produced no restricted edges and no blocked nodes on sample data.
 - Docker: `docker compose up --build -d` succeeded, `/api/state` returned `audit_valid=true`, `docker compose down -v` succeeded.
 - Screenshot: skipped (no Playwright/headless browser installed).
+
+## Hardening 1 - STIX 2.1 ingest
+- Files: `aegis/feeds/stix_ingest.py` (new), `tests/test_stix.py` (new), `PROGRESS.md`
+- Tests: 84 passed, 0 skipped
+- Decisions: Stdlib-only STIX 2.1 bundle parser maps indicator/attack-pattern to existing event schema; synthetic bundle included; events pass guardian.
