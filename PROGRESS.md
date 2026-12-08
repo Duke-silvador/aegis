@@ -70,3 +70,12 @@
 - Tests: 78 passed, 7 skipped (`python -m unittest discover -s tests -t .`)
 - Smoke: `python main.py --auto-wait` OK (E1/E2 accepted, E3/E4 rejected by Guardian, audit chain valid)
 - Decisions: Documented honest limitations and synthetic-only scope. README includes mermaid diagram, Windows/Docker quickstart, env vars, screenshots placeholder.
+
+## Verification pass (clean venv + real checks)
+- Files changed: `.gitignore` (cache dirs), `tests/test_api.py` (fixed 422 expectation for Pydantic validation; kept rejection assertions stronger), `README.md` (CI badge, real test count, venv quickstart, limitations update), `PROGRESS.md`, `BLOCKERS.md`
+- Cleanup: removed junk folders (`aegis-log/aegis-log`, literal `{aegis,tests,docs}`), local `audit.jsonl`, `__pycache__` caches. No `.env` tracked; no secrets found in `git log -p` scan.
+- Tests (clean venv Python 3.12.10): 78 passed, 0 skipped (`python -m unittest discover -s tests -t . -v`).
+- API checks: uvicorn started; GET `/` 200 (dashboard loads); GET `/api/state` returned disruptions/options/guardian_rejected/audit_valid=true; POST `/api/approve` valid option -> 200 ok+audit_valid=true; invalid index -> 400; unknown shipment -> 404; GET `/api/audit` valid=true.
+- OR-Tools: `plan_ortools` ran; both dijkstra and ortools produced no restricted edges and no blocked nodes on sample data.
+- Docker: `docker compose up --build -d` succeeded, `/api/state` returned `audit_valid=true`, `docker compose down -v` succeeded.
+- Screenshot: skipped (no Playwright/headless browser installed).

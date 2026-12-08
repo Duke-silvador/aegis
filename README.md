@@ -1,8 +1,12 @@
 # AEGIS-LOG
 
+![CI](https://github.com/Duke-silvador/aegis/actions/workflows/ci.yml/badge.svg)
+
 **Autonomous Contested-Logistics & Supply Chain Resilience** — a synthetic multi-agent **prototype**.
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
+
+**Test status (clean venv, Python 3.12):** 78 tests, 0 skipped, OK.
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -49,20 +53,25 @@ flowchart LR
 
 ## Quickstart (Windows / Linux)
 
-```bash
-# 1) Run tests
-python -m unittest discover -s tests -t .
-# (or python3 on some systems)
+```powershell
+# 1) Create a clean venv (Python 3.12 or 3.13 recommended; avoid 3.14 due to local FastAPI/Starlette incompatibility on some setups)
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run CLI demo
+# 2) Run tests (expected: 78 tests, 0 skipped)
+python -m unittest discover -s tests -t . -v
+
+# 3) Run CLI demo
 python main.py            # interactive approval
 python main.py --auto-wait
 
-# 3) Run dashboard API
-pip install -r requirements-optional.txt
+# 4) Run dashboard API
 python -m uvicorn api.main:app --reload
 # open http://127.0.0.1:8000
 ```
+
+Linux/macOS: use `python3 -m venv .venv && source .venv/bin/activate` instead of the Windows activate command.
 
 ## Quickstart (Docker)
 
@@ -98,11 +107,11 @@ main.py                 # CLI demo
 - **No production auth.** Dashboard has no authentication/authorization/RBAC.
 - **No real provenance.** Feeds are not cryptographically signed.
 - **Simple models.** Demand/readiness/risk models are intentionally simple and deterministic for demo purposes.
-- **Optional deps.** OR-Tools/FastAPI/LLM providers are optional; tests skip where the local environment is incompatible.
+- **Dependency/environment sensitivity.** Use a clean Python 3.12/3.13 venv. On this machine, system Python 3.14 had a broken FastAPI/Starlette install; the clean venv resolves it.
 - **Not for real decisions.** Outputs are illustrative only.
 
 ## Screenshots
-_Placeholder: add dashboard screenshots here (disruptions, options, approval, audit badge)._
+_Placeholder: add dashboard screenshots here (disruptions, options, approval, audit badge)._ (No headless browser/Playwright installed in this environment; see BLOCKERS.md.)
 
 ## License
 MIT (see `LICENSE`).
