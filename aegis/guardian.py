@@ -71,15 +71,16 @@ def filter_events(events, audit, seen_ids=None):
     seen = set(seen_ids or [])
     for ev in events:
         if not isinstance(ev, dict):
-            audit.record("guardian", "REJECTED", {"event": None, "ok": False, "trust": 0.0, "reasons": ["event must be an object"]})
+            audit.record("guardian", "REJECTED", {"event": None, "ok": False, "trust": 0.0, "reasons": ["event must be an object"]}, classification="SYNTHETIC-RESTRICTED")
             continue
         eid = str(ev.get("id", ""))
         if eid in seen:
-            audit.record("guardian", "REJECTED", {"event": eid, "ok": False, "trust": 0.0, "reasons": ["duplicate event id (flood/replay)"]})
+            audit.record("guardian", "REJECTED", {"event": eid, "ok": False, "trust": 0.0, "reasons": ["duplicate event id (flood/replay)"]}, classification="SYNTHETIC-RESTRICTED")
             continue
         seen.add(eid)
         r = check_event(ev)
-        audit.record("guardian", "accepted" if r["ok"] else "REJECTED", {"event": ev.get("id"), **r})
+        label = "UNCLASSIFIED-SYNTHETIC" if r["ok"] else "SYNTHETIC-RESTRICTED"
+        audit.record("guardian", "accepted" if r["ok"] else "REJECTED", {"event": ev.get("id"), **r}, classification=label)
         if r["ok"]:
             clean.append({**ev, "trust": r["trust"]})
     return clean

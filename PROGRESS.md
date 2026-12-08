@@ -89,3 +89,8 @@
 - Files: `docs/THREAT-MODEL.md` (new), `PROGRESS.md`
 - Tests: 84 passed, 0 skipped
 - Decisions: Mapped red-team cases to ATLAS/ATT&CK; used IDs only where confident (e.g., AML.T0051) and described techniques without inventing IDs otherwise.
+
+## Hardening 3 - Classification labels + ABAC policy
+- Files: `aegis/policy.py` (new), `aegis/audit.py` (classification on every record), `aegis/guardian.py` (labels rejected as SYNTHETIC-RESTRICTED), `tests/test_policy.py` (new)
+- Tests: 90 passed, 0 skipped
+- Decisions: Synthetic labels only (UNCLASSIFIED-SYNTHETIC, SYNTHETIC-RESTRICTED). Python ABAC dominance rule; optional OPA HTTP backend with graceful fallback. Every audit record carries classification.
