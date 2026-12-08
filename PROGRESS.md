@@ -84,3 +84,8 @@
 - Files: `aegis/feeds/stix_ingest.py` (new), `tests/test_stix.py` (new), `PROGRESS.md`
 - Tests: 84 passed, 0 skipped
 - Decisions: Stdlib-only STIX 2.1 bundle parser maps indicator/attack-pattern to existing event schema; synthetic bundle included; events pass guardian.
+
+## Hardening 2 - Threat model (MITRE ATT&CK / ATLAS)
+- Files: `docs/THREAT-MODEL.md` (new), `PROGRESS.md`
+- Tests: 84 passed, 0 skipped
+- Decisions: Mapped red-team cases to ATLAS/ATT&CK; used IDs only where confident (e.g., AML.T0051) and described techniques without inventing IDs otherwise.
