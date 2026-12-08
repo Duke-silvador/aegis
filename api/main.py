@@ -6,12 +6,13 @@ import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from aegis import guardian, simulator
 from aegis.audit import AuditLog
+from aegis.auth import decode_token, require_role, AuthError, dev_mode_enabled
 from aegis.orchestrator import run as run_pipeline
 from aegis.persistence import init_db, record_approval, record_audit_entries
 from aegis.simdata import sample_events
@@ -38,6 +39,22 @@ def _db():
     return init_db(DB_PATH)
 
 
+def _auth(authorization: str | None, allowed_roles: list[str]) -> dict[str, Any]:
+    # Auth required. Dev-mode HS256 fallback only when AEGIS_DEV_AUTH=1.
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="missing bearer token")
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        claims = decode_token(token)
+    except AuthError as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    try:
+        require_role(claims, allowed_roles)
+    except AuthError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    return claims
+
+
 def _fresh_state() -> dict[str, Any]:
     audit = AuditLog()
     res = run_pipeline(events=sample_events(), approver=None)
@@ -51,6 +68,7 @@ def _fresh_state() -> dict[str, Any]:
         "plans": res["plans"],
         "approved": {},
         "rejected_shipments": {},
+        "pending_approvals": {},  # shipment -> {option_index, by}
         "audit": audit,
         "guardian_rejected": rejected,
     }
@@ -84,17 +102,20 @@ def get_state():
         "plans": plans,
         "approved": s["approved"],
         "rejected_shipments": s["rejected_shipments"],
+        "pending_approvals": {k: {"option_index": v["option_index"], "by": v["by"]} for k, v in s.get("pending_approvals", {}).items()},
         "guardian_rejected": [
             {"event": e["data"].get("event"), "reasons": e["data"].get("reasons", []), "trust": e["data"].get("trust")}
             for e in s["guardian_rejected"]
         ],
         "audit_valid": audit.verify(),
         "audit_count": len(audit.entries),
+        "dev_auth_enabled": dev_mode_enabled(),
     }
 
 
 @app.post("/api/approve")
-def approve(req: ApproveRequest):
+def approve(req: ApproveRequest, authorization: str | None = Header(default=None)):
+    claims = _auth(authorization, ["approver", "admin"])
     s = _get_state()
     plans = s["plans"]
     if req.shipment not in plans:
@@ -108,16 +129,29 @@ def approve(req: ApproveRequest):
     check = simulator.verify(option, blocked)
     if not check["passed"]:
         s["audit"].record("human_officer", "APPROVAL_BLOCKED", {
-            "shipment": req.shipment, "option": option.get("label"), "problems": check["problems"]})
+            "shipment": req.shipment, "option": option.get("label"), "problems": check["problems"], "by": claims.get("sub")})
         raise HTTPException(status_code=409, detail={"message": "option failed re-verification", "problems": check["problems"]})
+
+    # Two-person rule: first distinct approver creates pending; second distinct approver finalizes.
+    pending = s.setdefault("pending_approvals", {})
+    existing = pending.get(req.shipment)
+    if existing is None or existing.get("option_index") != req.option_index:
+        pending[req.shipment] = {"option_index": req.option_index, "by": claims.get("sub"), "label": option.get("label")}
+        s["audit"].record("human_officer", "APPROVAL_PENDING", {
+            "shipment": req.shipment, "option": option.get("label"), "by": claims.get("sub"), "role": claims.get("role")})
+        return {"ok": True, "status": "pending_second_approval", "shipment": req.shipment, "audit_valid": s["audit"].verify()}
+    if existing.get("by") == claims.get("sub"):
+        raise HTTPException(status_code=409, detail="two-person rule: second distinct approver required")
     # only human approval path records approval
     s["audit"].record("human_officer", "APPROVED", {
         "shipment": req.shipment,
         "option": option.get("label"),
         "warehouse": option.get("warehouse"),
         "path": option.get("path"),
+        "approved_by": [existing.get("by"), claims.get("sub")],
     })
     s["approved"][req.shipment] = _serialize_option(option)
+    del pending[req.shipment]
     # persist
     try:
         conn = _db()
@@ -129,15 +163,16 @@ def approve(req: ApproveRequest):
     except Exception:
         # persistence failure must not fake approval; audit is already in-memory and authoritative for this session
         pass
-    return {"ok": True, "shipment": req.shipment, "approved": _serialize_option(option), "audit_valid": s["audit"].verify()}
+    return {"ok": True, "status": "approved", "shipment": req.shipment, "approved": _serialize_option(option), "audit_valid": s["audit"].verify()}
 
 
 @app.post("/api/reject")
-def reject(req: RejectRequest):
+def reject(req: RejectRequest, authorization: str | None = Header(default=None)):
+    claims = _auth(authorization, ["approver", "admin"])
     s = _get_state()
     if req.shipment not in s["plans"]:
         raise HTTPException(status_code=404, detail="unknown shipment")
-    s["audit"].record("human_officer", "REJECTED_BY_HUMAN", {"shipment": req.shipment, "reason": req.reason})
+    s["audit"].record("human_officer", "REJECTED_BY_HUMAN", {"shipment": req.shipment, "reason": req.reason, "by": claims.get("sub")})
     s["rejected_shipments"][req.shipment] = req.reason
     return {"ok": True, "shipment": req.shipment, "audit_valid": s["audit"].verify()}
 
@@ -147,6 +182,24 @@ def get_audit():
     s = _get_state()
     audit = s["audit"]
     return {"valid": audit.verify(), "count": len(audit.entries), "entries": audit.entries[-100:]}
+
+
+class DevTokenRequest(BaseModel):
+    sub: str = Field(..., min_length=1, max_length=64)
+    role: str = Field("approver", min_length=1, max_length=32)
+    clearance: str = Field("SYNTHETIC-RESTRICTED", min_length=1, max_length=64)
+
+
+@app.post("/api/dev/token")
+def dev_token(req: DevTokenRequest):
+    # Local dev-only helper. Disabled unless AEGIS_DEV_AUTH=1.
+    if not dev_mode_enabled():
+        raise HTTPException(status_code=404, detail="dev auth disabled")
+    if req.role not in {"approver", "admin", "viewer"}:
+        raise HTTPException(status_code=400, detail="invalid role")
+    from aegis.auth import issue_dev_token
+    token = issue_dev_token(req.sub, req.role, req.clearance)
+    return {"token": token, "role": req.role, "sub": req.sub, "clearance": req.clearance, "dev_only": True}
 
 
 @app.post("/api/reset")

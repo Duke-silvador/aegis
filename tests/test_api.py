@@ -16,11 +16,24 @@ class ApiTests(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         api_main.DB_PATH = os.path.join(self.td.name, "test.db")
         api_main.STATE.clear()
+        os.environ["AEGIS_DEV_AUTH"] = "1"
+        os.environ["AEGIS_JWT_SECRET"] = "test-secret-not-real"
         self.client = TestClient(api_main.app)
+        self.tok_a = self._token("officer-a")
+        self.tok_b = self._token("officer-b")
 
     def tearDown(self):
         api_main.STATE.clear()
         self.td.cleanup()
+        os.environ.pop("AEGIS_DEV_AUTH", None)
+        os.environ.pop("AEGIS_JWT_SECRET", None)
+
+    def _token(self, sub, role="approver", clearance="SYNTHETIC-RESTRICTED"):
+        from aegis.auth import issue_dev_token
+        return issue_dev_token(sub, role, clearance)
+
+    def _auth(self, tok):
+        return {"Authorization": f"Bearer {tok}"}
 
     def test_state_endpoint(self):
         r = self.client.get("/api/state")
@@ -35,29 +48,51 @@ class ApiTests(unittest.TestCase):
     def test_approve_verifies_and_records(self):
         state = self.client.get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
-        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0})
+        # first approval -> pending (two-person rule)
+        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_a))
         self.assertEqual(r.status_code, 200)
         j = r.json()
         self.assertTrue(j["ok"])
-        self.assertTrue(j["audit_valid"])
+        self.assertEqual(j["status"], "pending_second_approval")
+        # second distinct approver -> approved
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_b))
+        self.assertEqual(r2.status_code, 200)
+        j2 = r2.json()
+        self.assertTrue(j2["ok"])
+        self.assertEqual(j2["status"], "approved")
+        self.assertTrue(j2["audit_valid"])
         # state shows approval
         state2 = self.client.get("/api/state").json()
         self.assertIn(ship, state2["approved"])
+
+    def test_two_person_rule_blocks_same_approver(self):
+        state = self.client.get("/api/state").json()
+        ship = next(iter(state["plans"].keys()))
+        r1 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_a))
+        self.assertEqual(r1.status_code, 200)
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_a))
+        self.assertEqual(r2.status_code, 409)
+
+    def test_approve_requires_auth(self):
+        state = self.client.get("/api/state").json()
+        ship = next(iter(state["plans"].keys()))
+        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0})
+        self.assertEqual(r.status_code, 401)
 
     def test_approve_invalid_index(self):
         state = self.client.get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         # out of schema range -> Pydantic validation error (422)
-        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 999})
+        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 999}, headers=self._auth(self.tok_a))
         self.assertEqual(r.status_code, 422)
         # in-range but invalid for this shipment -> business rule error (400)
-        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 20})
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 20}, headers=self._auth(self.tok_a))
         self.assertEqual(r2.status_code, 400)
 
     def test_reject_endpoint(self):
         state = self.client.get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
-        r = self.client.post("/api/reject", json={"shipment": ship, "reason": "test"})
+        r = self.client.post("/api/reject", json={"shipment": ship, "reason": "test"}, headers=self._auth(self.tok_a))
         self.assertEqual(r.status_code, 200)
         state2 = self.client.get("/api/state").json()
         self.assertIn(ship, state2["rejected_shipments"])

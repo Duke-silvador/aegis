@@ -41,6 +41,8 @@
   </div>
   <div class="row">
     <span id="auditBadge" class="pill">Audit: ...</span>
+    <input id="token" placeholder="Bearer token (JWT)" style="background:var(--card);color:var(--text);border:1px solid var(--line);padding:7px 8px;border-radius:8px;min-width:220px" />
+    <button class="secondary" id="devTokBtn" title="Local dev only (AEGIS_DEV_AUTH=1)">Dev token</button>
     <button class="secondary" id="themeBtn">Toggle theme</button>
     <button class="secondary" id="refreshBtn">Refresh</button>
     <button class="secondary" id="resetBtn">Reset demo</button>
@@ -136,19 +138,37 @@ function render(){
   const rej = Object.entries(state.rejected_shipments||{});
   $('approvals').innerHTML = (appr.length||rej.length) ? appr.map(([s,o])=>`<div>${pill('APPROVED','good')} <b>${esc(s)}</b> → ${esc(o.label)} (${esc((o.path||[]).join('→'))})</div>`).join('') + rej.map(([s,r])=>`<div>${pill('REJECTED','bad')} <b>${esc(s)}</b> — ${esc(r)}</div>`).join('') : '<div class="muted">No human decisions yet.</div>';
 }
+function authHeaders(extra={}){
+  const h = {...extra}; const tok = $('token').value.trim();
+  if(tok) h['Authorization'] = tok.startsWith('Bearer ') ? tok : ('Bearer '+tok);
+  return h;
+}
 async function approve(shipment, option_index){
-  if(!confirm('Approve '+shipment+' option '+option_index+'? This records a human-approved order in the audit log.')) return;
-  const r = await fetch('/api/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shipment, option_index})});
-  const j = await r.json();
+  if(!confirm('Approve '+shipment+' option '+option_index+'? This records a human-approved order in the audit log (two-person rule).')) return;
+  const r = await fetch('/api/approve',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({shipment, option_index})});
+  const j = await r.json().catch(()=>({}));
   if(!r.ok){ alert('Approval blocked: '+JSON.stringify(j.detail||j)); }
+  else { alert('Status: '+(j.status||'ok')); }
   await load();
 }
 async function rejectShip(shipment){
   const reason = prompt('Reason for rejection (recorded in audit):','rejected by officer');
   if(reason===null) return;
-  const r = await fetch('/api/reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shipment, reason})});
+  const r = await fetch('/api/reject',{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({shipment, reason})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert('Reject blocked: '+JSON.stringify(j.detail||j)); }
   await load();
 }
+$('devTokBtn').onclick=async()=>{
+  const sub = prompt('Dev token subject (name):','officer-'+Math.floor(Math.random()*1000));
+  if(!sub) return;
+  const r = await fetch('/api/dev/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub, role:'approver', clearance:'SYNTHETIC-RESTRICTED'})});
+  const j = await r.json();
+  if(!r.ok){ alert('Dev token unavailable: '+JSON.stringify(j.detail||j)); return; }
+  $('token').value = j.token;
+  localStorage.setItem('aegis-token', j.token);
+  alert('Dev token issued for '+j.sub+' ('+j.role+'). Use a different subject for second approval.');
+};
 $('refreshBtn').onclick=load;
 $('resetBtn').onclick=async()=>{await fetch('/api/reset',{method:'POST'}); await load();};
 $('themeBtn').onclick=()=>{
@@ -157,6 +177,7 @@ $('themeBtn').onclick=()=>{
   localStorage.setItem('aegis-theme',t||'dark');
 };
 (function(){ const t=localStorage.getItem('aegis-theme'); if(t==='light') document.documentElement.setAttribute('data-theme','light'); })();
+(function(){ const tok=localStorage.getItem('aegis-token'); if(tok) $('token').value=tok; $('token').addEventListener('change',()=>localStorage.setItem('aegis-token',$('token').value)); })();
 load().catch(e=>{$('plans').innerHTML='<div class="bad">Failed to load: '+esc(e.message)+'</div>';});
 </script>
 </body>

@@ -5,13 +5,36 @@ services:
       - "8000:8000"
     environment:
       - AEGIS_DB_PATH=/app/data/aegis.db
+      # Auth: set AEGIS_JWT_SECRET for real JWT validation.
+      # Local dev only (NEVER production): AEGIS_DEV_AUTH=1 enables HS256 dev fallback + /api/dev/token.
+      # - AEGIS_JWT_SECRET=change-me
+      # - AEGIS_DEV_AUTH=1
       # Optional LLM explainer (leave unset for deterministic mock):
       # - LLM_PROVIDER=mock
       # - ANTHROPIC_API_KEY=
       # - OLLAMA_HOST=http://host.docker.internal:11434
+      # - AEGIS_OFFLINE=1
     volumes:
       - aegis_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+
+  # Optional local identity provider (Keycloak). Not required for offline/dev mode.
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    command: start-dev
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+    ports:
+      - "8080:8080"
+    profiles: ["idp"]
 
 volumes:
   aegis_data:
