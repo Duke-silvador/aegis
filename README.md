@@ -6,7 +6,7 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 78 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 111 tests, 0 skipped, OK.
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -49,7 +49,14 @@ flowchart LR
 - **Dashboard**: FastAPI + plain HTML/JS (no build step), dark/light mode, mobile-friendly.
 - **Live weather (optional)**: Open-Meteo fetch (no API key), cached, offline fallback, still passes Guardian.
 - **LLM explainer (optional)**: deterministic template by default; optional Anthropic/Ollama provider via env; display-only, sanitized, never feeds solver/orders.
-- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`.
+- **STIX 2.1 ingest (synthetic)**: parses STIX bundles (indicator/attack-pattern) into the existing event schema; events still pass Guardian.
+- **ABAC classification labels**: synthetic labels (`UNCLASSIFIED-SYNTHETIC`, `SYNTHETIC-RESTRICTED`) with local dominance policy and optional OPA fallback.
+- **Auth (demo-grade)**: JWT role/clearance claims, no shared officer token; local HS256 dev fallback only when `AEGIS_DEV_AUTH=1`; two-person approval rule.
+- **Signed audit**: hash chain + Ed25519 signatures (key from env/file); verify checks chain and signatures.
+- **Air-gapped mode**: `AEGIS_OFFLINE=1` disables outbound network feeds and forces template explainer.
+- **DDIL store-and-forward**: SQLite outbox with deterministic sync (G-Set events, LWW approvals).
+- **Supply chain**: CycloneDX SBOM in CI, Hadolint, Trivy scan, cosign workflow/docs, hardened container defaults.
+- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK.
 
 ## Quickstart (Windows / Linux)
 
@@ -59,7 +66,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 78 tests, 0 skipped)
+# 2) Run tests (expected: 111 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo
@@ -84,10 +91,14 @@ docker compose up --build
 
 See `.env.example`. The app runs fully without any API key.
 
-- `AEGIS_DB_PATH` — SQLite path (default `aegis.db`)
-- `LLM_PROVIDER` — `mock` (default), `ollama`, or `anthropic`
-- `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` — only if using Anthropic explainer
-- `OLLAMA_HOST` / `OLLAMA_MODEL` — only if using Ollama explainer
+- `AEGIS_DB_PATH` - SQLite path (default `aegis.db`)
+- `AEGIS_DEV_AUTH=1` - local dev-only auth fallback (HS256) + `/api/dev/token`; never production
+- `AEGIS_JWT_SECRET` - JWT secret (or use real IdP integration)
+- `AEGIS_OFFLINE=1` - air-gapped mode: no outbound network feeds/LLM calls
+- `AEGIS_AUDIT_SIGNING_KEY_FILE` / `AEGIS_AUDIT_SIGNING_KEY_B64` - Ed25519 audit signing key
+- `LLM_PROVIDER` - `mock` (default), `ollama`, or `anthropic`
+- `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` - only if using Anthropic explainer
+- `OLLAMA_HOST` / `OLLAMA_MODEL` - only if using Ollama explainer
 
 ## Project layout
 
@@ -101,10 +112,25 @@ docs/                   # architecture, decisions, tasks, security
 main.py                 # CLI demo
 ```
 
+## Technology Map
+
+| Category | Used now | Planned / optional | Out of scope (reason) |
+|---|---|---|---|
+| Core | Python stdlib, deterministic agents, hash-chained+signed audit | - | Real C2/mission systems (synthetic prototype only) |
+| Solver | Dijkstra + optional OR-Tools CP-SAT | MILP tuning | Real-world logistics optimization at scale |
+| API/UI | FastAPI + plain HTML/JS | Real frontend framework | Production UX/auth flows |
+| Identity/Auth | JWT roles/clearance claims, two-person rule, optional Keycloak compose profile | OIDC/JWKS hardening, mTLS/CAC | Full IAM/SSO accreditation |
+| Policy | Local ABAC (label dominance), optional OPA endpoint | Central policy service | Classified policy enforcement |
+| Data/Feeds | Synthetic simdata, STIX 2.1 sample ingest, Open-Meteo (optional) | Signed feeds, more STIX objects | Real classified/operational feeds |
+| AI/LLM | Deterministic template explainer; optional Ollama/Anthropic (display-only) | Model eval/red-team expansion | LLM-driven decisions (forbidden) |
+| Security | Guardian, red-team tests, ATT&CK/ATLAS mapping, offline mode | Runtime monitoring, SIEM | Certification/compliance claims |
+| Supply chain | CycloneDX SBOM, Hadolint, Trivy, cosign workflow/docs, hardened container | Image signing in registry, SLSA provenance | End-to-end accredited supply chain |
+| DDIL | SQLite store-and-forward, G-Set/LWW CRDT sync | Distributed deployment | Tactical radio/network integration |
+
 ## Honest limitations
 - **Synthetic prototype, not a military system.** No real operational data, no classified inputs, no real-world command/control integration.
 - **Rule-based security.** Prompt-injection detection is regex/normalization based and can be bypassed by novel attacks.
-- **No production auth.** Dashboard has no authentication/authorization/RBAC.
+- **Auth is demo-grade.** JWT + two-person rule are implemented, but no MFA/CAC/mTLS, no production IdP hardening, and dev HS256 fallback exists only when `AEGIS_DEV_AUTH=1`.
 - **No real provenance.** Feeds are not cryptographically signed.
 - **Simple models.** Demand/readiness/risk models are intentionally simple and deterministic for demo purposes.
 - **Dependency/environment sensitivity.** Use a clean Python 3.12/3.13 venv. On this machine, system Python 3.14 had a broken FastAPI/Starlette install; the clean venv resolves it.

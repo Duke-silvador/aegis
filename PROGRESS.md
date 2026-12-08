@@ -119,3 +119,8 @@
 - Files: `aegis/ddil.py` (new), `tests/test_ddil.py` (new)
 - Tests: 111 passed, 0 skipped
 - Decisions: SQLite outbox; G-Set for events (idempotent dedupe), LWW-register for per-shipment approvals (ts then deterministic lexical tie-break). Partition/reconcile tests prove convergence and deterministic conflict resolution.
+
+## Hardening 9 - Compliance alignment map
+- Files: `docs/COMPLIANCE-ALIGNMENT.md` (new)
+- Tests: 111 passed, 0 skipped (docs-only change)
+- Decisions: Mapped NIST SP 800-53 families (AC/AU/IA/SC/SI/SR) and NIST AI RMF functions to concrete code/files with honest "Not implemented" column; explicit non-certification statement.
