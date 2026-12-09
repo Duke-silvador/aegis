@@ -139,3 +139,8 @@
 - Files: `aegis/simulator.py`, `tests/test_simulator.py`, `PROGRESS.md`
 - Tests: 123 passed, 0 skipped
 - Decisions: Simulator now rejects fabricated legs, wrong start/end, blocked/restricted legs, mode-capacity overflow, insufficient stock, and claimed hours/cost that differ from the summed edge totals (0.01 tolerance). Still independent of solver code.
+
+## S3 - Restrict and audit-preserve reset
+- Files: `api/main.py`, `aegis/orchestrator.py`, `api/index.html`, `tests/test_api.py`, `PROGRESS.md`
+- Tests: 125 passed, 0 skipped
+- Decisions: `/api/reset` is unavailable (404) unless `AEGIS_DEV_AUTH=1` and requires an `admin` token. Reset reuses the existing audit log, records `RESET_REQUESTED`, and re-runs the pipeline into it, so audit count never decreases. Orchestrator `run()` accepts an optional audit log for this.

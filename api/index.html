@@ -170,7 +170,13 @@ $('devTokBtn').onclick=async()=>{
   alert('Dev token issued for '+j.sub+' ('+j.role+'). Use a different subject for second approval.');
 };
 $('refreshBtn').onclick=load;
-$('resetBtn').onclick=async()=>{await fetch('/api/reset',{method:'POST'}); await load();};
+$('resetBtn').onclick=async()=>{
+  if(!confirm('Reset demo state? Dev-only admin operation; audit history is preserved.')) return;
+  const r = await fetch('/api/reset',{method:'POST',headers:authHeaders()});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){ alert('Reset blocked: '+JSON.stringify(j.detail||j)); return; }
+  await load();
+};
 $('themeBtn').onclick=()=>{
   const t = document.documentElement.getAttribute('data-theme')==='light' ? '' : 'light';
   if(t) document.documentElement.setAttribute('data-theme',t); else document.documentElement.removeAttribute('data-theme');

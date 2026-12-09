@@ -3,8 +3,8 @@ from .audit import AuditLog
 from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution, fusion, robust
 from .simdata import sample_events
 
-def run(events=None, approver=None):
-    audit = AuditLog()
+def run(events=None, approver=None, audit=None):
+    audit = audit if audit is not None else AuditLog()
     events = events if events is not None else sample_events()
     clean = guardian.filter_events(events, audit)
     fused = fusion.fuse_events(clean)

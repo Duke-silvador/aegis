@@ -55,10 +55,8 @@ def _auth(authorization: str | None, allowed_roles: list[str]) -> dict[str, Any]
     return claims
 
 
-def _fresh_state() -> dict[str, Any]:
-    audit = AuditLog()
-    res = run_pipeline(events=sample_events(), approver=None)
-    # run_pipeline creates its own audit; use it
+def _fresh_state(audit: AuditLog | None = None) -> dict[str, Any]:
+    res = run_pipeline(events=sample_events(), approver=None, audit=audit)
     audit = res["audit"]
     rejected = [e for e in audit.entries if e.get("action") == "REJECTED" and e.get("agent") == "guardian"]
     return {
@@ -203,7 +201,15 @@ def dev_token(req: DevTokenRequest):
 
 
 @app.post("/api/reset")
-def reset():
+def reset(authorization: str | None = Header(default=None)):
+    # Dev-only admin operation. Disabled entirely outside dev mode.
+    if not dev_mode_enabled():
+        raise HTTPException(status_code=404, detail="reset disabled")
+    claims = _auth(authorization, ["admin"])
+    s = _get_state()
+    audit = s["audit"]
+    audit.record("admin", "RESET_REQUESTED", {
+        "by": claims.get("sub"), "before_audit_count": len(audit.entries)})
     STATE.clear()
-    STATE.update(_fresh_state())
-    return {"ok": True}
+    STATE.update(_fresh_state(audit=audit))
+    return {"ok": True, "audit_count": len(STATE["audit"].entries)}

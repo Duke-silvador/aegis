@@ -97,6 +97,26 @@ class ApiTests(unittest.TestCase):
         state2 = self.client.get("/api/state").json()
         self.assertIn(ship, state2["rejected_shipments"])
 
+    def test_reset_requires_admin_and_dev_mode(self):
+        state = self.client.get("/api/state").json()
+        before = state["audit_count"]
+        # no token -> 401
+        self.assertEqual(self.client.post("/api/reset").status_code, 401)
+        # approver is not admin -> 403
+        self.assertEqual(self.client.post("/api/reset", headers=self._auth(self.tok_a)).status_code, 403)
+        # admin in dev mode -> 200 and audit count must not decrease
+        admin = self._token("admin-a", role="admin")
+        r = self.client.post("/api/reset", headers=self._auth(admin))
+        self.assertEqual(r.status_code, 200)
+        after = self.client.get("/api/state").json()["audit_count"]
+        self.assertGreaterEqual(after, before)
+
+    def test_reset_disabled_when_dev_auth_off(self):
+        admin = self._token("admin-a", role="admin")
+        os.environ["AEGIS_DEV_AUTH"] = "0"
+        r = self.client.post("/api/reset", headers=self._auth(admin))
+        self.assertEqual(r.status_code, 404)
+
     def test_index_serves_html(self):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
