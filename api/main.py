@@ -122,6 +122,8 @@ def approve(req: ApproveRequest, authorization: str | None = Header(default=None
     plans = s["plans"]
     if req.shipment not in plans:
         raise HTTPException(status_code=404, detail="unknown shipment")
+    if req.shipment in s["approved"] or req.shipment in s["rejected_shipments"]:
+        raise HTTPException(status_code=409, detail="shipment already decided")
     opts = plans[req.shipment]
     if req.option_index < 0 or req.option_index >= len(opts):
         raise HTTPException(status_code=400, detail="invalid option_index")
@@ -155,6 +157,7 @@ def approve(req: ApproveRequest, authorization: str | None = Header(default=None
     s["approved"][req.shipment] = _serialize_option(option)
     del pending[req.shipment]
     # persist
+    persisted = False
     try:
         conn = _db()
         try:
@@ -162,10 +165,17 @@ def approve(req: ApproveRequest, authorization: str | None = Header(default=None
             record_audit_entries(conn, s["audit"].entries)
         finally:
             conn.close()
-    except Exception:
-        # persistence failure must not fake approval; audit is already in-memory and authoritative for this session
-        pass
-    return {"ok": True, "status": "approved", "shipment": req.shipment, "approved": _serialize_option(option), "audit_valid": s["audit"].verify()}
+        persisted = True
+    except Exception as e:
+        # Persistence failure must not fake success; record it visibly in the authoritative audit.
+        s["audit"].record("persistence", "PERSISTENCE_FAILED", {
+            "shipment": req.shipment,
+            "option": option.get("label"),
+            "error": f"{type(e).__name__}: {e}",
+        })
+    return {"ok": True, "status": "approved", "shipment": req.shipment,
+            "approved": _serialize_option(option), "persisted": persisted,
+            "audit_valid": s["audit"].verify()}
 
 
 @app.post("/api/reject")
@@ -174,6 +184,9 @@ def reject(req: RejectRequest, authorization: str | None = Header(default=None))
     s = _get_state()
     if req.shipment not in s["plans"]:
         raise HTTPException(status_code=404, detail="unknown shipment")
+    if req.shipment in s["approved"] or req.shipment in s["rejected_shipments"]:
+        raise HTTPException(status_code=409, detail="shipment already decided")
+    s.get("pending_approvals", {}).pop(req.shipment, None)
     s["audit"].record("human_officer", "REJECTED_BY_HUMAN", {"shipment": req.shipment, "reason": req.reason, "by": claims.get("sub")})
     s["rejected_shipments"][req.shipment] = req.reason
     return {"ok": True, "shipment": req.shipment, "audit_valid": s["audit"].verify()}

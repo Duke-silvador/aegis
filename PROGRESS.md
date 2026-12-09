@@ -149,3 +149,8 @@
 - Files: `api/main.py`, `api/index.html`, `tests/test_api.py`, `PROGRESS.md`
 - Tests: 127 passed, 0 skipped
 - Decisions: `/api/state` and `/api/audit` require a valid bearer token with role `viewer`, `planner`, `approver`, `auditor`, or `admin`; missing/invalid token -> 401, unknown role -> 403. Dev token endpoint accepts the same role set. Dashboard sends the token on reads and shows an auth-required message when absent. Existing API tests now authenticate reads instead of relying on anonymous access.
+
+## S5 - Block double decisions, surface persistence failure
+- Files: `api/main.py`, `tests/test_api.py`, `PROGRESS.md`
+- Tests: 131 passed, 0 skipped
+- Decisions: Approve/reject return 409 once a shipment is approved or rejected, in either order. Pending approvals are cleared on reject. Persistence failures now record `PERSISTENCE_FAILED` in the signed audit and return `persisted:false`; approval remains in-memory but is never reported as persisted.

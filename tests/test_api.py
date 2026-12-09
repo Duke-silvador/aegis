@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 try:
     from fastapi.testclient import TestClient
@@ -99,6 +100,59 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         state2 = self._get("/api/state").json()
         self.assertIn(ship, state2["rejected_shipments"])
+
+    def _first_shipment(self):
+        state = self._get("/api/state").json()
+        return next(iter(state["plans"].keys()))
+
+    def _approve_pair(self, ship, idx=0):
+        r1 = self.client.post("/api/approve", json={"shipment": ship, "option_index": idx},
+                              headers=self._auth(self.tok_a))
+        self.assertEqual(r1.status_code, 200)
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": idx},
+                              headers=self._auth(self.tok_b))
+        self.assertEqual(r2.status_code, 200)
+        return r2
+
+    def test_approve_on_already_approved_is_409(self):
+        ship = self._first_shipment()
+        self._approve_pair(ship)
+        r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0},
+                             headers=self._auth(self.tok_a))
+        self.assertEqual(r.status_code, 409)
+
+    def test_reject_after_approve_is_409(self):
+        ship = self._first_shipment()
+        self._approve_pair(ship)
+        r = self.client.post("/api/reject", json={"shipment": ship, "reason": "late"},
+                             headers=self._auth(self.tok_a))
+        self.assertEqual(r.status_code, 409)
+
+    def test_approve_after_reject_is_409(self):
+        ship = self._first_shipment()
+        r = self.client.post("/api/reject", json={"shipment": ship, "reason": "no"},
+                             headers=self._auth(self.tok_a))
+        self.assertEqual(r.status_code, 200)
+        r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0},
+                              headers=self._auth(self.tok_a))
+        self.assertEqual(r2.status_code, 409)
+
+    def test_persistence_failure_records_audit_and_reports_false(self):
+        ship = self._first_shipment()
+        r1 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0},
+                              headers=self._auth(self.tok_a))
+        self.assertEqual(r1.status_code, 200)
+        with mock.patch.object(api_main, "_db", side_effect=RuntimeError("disk full")):
+            r2 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0},
+                                  headers=self._auth(self.tok_b))
+        self.assertEqual(r2.status_code, 200)
+        j = r2.json()
+        self.assertTrue(j["ok"])
+        self.assertFalse(j["persisted"])
+        audit = self.client.get("/api/audit", headers=self._auth(self.tok_a)).json()
+        actions = [e["action"] for e in audit["entries"]]
+        self.assertIn("PERSISTENCE_FAILED", actions)
+        self.assertTrue(audit["valid"])
 
     def test_read_endpoints_role_matrix(self):
         for role in ("viewer", "planner", "approver", "auditor", "admin"):
