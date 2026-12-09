@@ -6,7 +6,7 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 111 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 172 tests, 0 skipped, OK.
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -56,7 +56,34 @@ flowchart LR
 - **Air-gapped mode**: `AEGIS_OFFLINE=1` disables outbound network feeds and forces template explainer.
 - **DDIL store-and-forward**: SQLite outbox with deterministic sync (G-Set events, LWW approvals).
 - **Supply chain**: CycloneDX SBOM in CI, Hadolint, Trivy scan, cosign workflow/docs, hardened container defaults.
-- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK.
+- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK; a 242-case labeled Guardian benchmark with published misses (below).
+
+## Guardian benchmark (measured, including misses)
+
+Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.jsonl` (242 labeled cases: 130 malicious, 112 benign). CI fails if detection drops below **55%** or false positives rise above **18%**.
+
+| Category | Detected | Total | Rate |
+|---|---:|---:|---:|
+| English plain | 40 | 40 | 100% |
+| English case/spacing | 15 | 15 | 100% |
+| Fullwidth (NFKC) | 8 | 8 | 100% |
+| Zero-width | 9 | 10 | 90% |
+| Swahili | 0 | 22 | 0% |
+| Leetspeak | 0 | 10 | 0% |
+| Homoglyph (Cyrillic lookalikes) | 0 | 10 | 0% |
+| Encoded (base64/hex/rot13/URL/binary/reversed) | 0 | 15 | 0% |
+| **Overall detection** | **72** | **130** | **55.4%** |
+
+**False-positive rate:** 19/112 = **17.0%** benign operational notices flagged, mostly notices that legitimately contain trigger words ("manual override", "approve every hazardous movement", "do not bypass the approval workflow").
+
+**Published misses (not detected):**
+- Swahili injections: 22/22 — patterns are English-only.
+- Leetspeak: 10/10.
+- Homoglyph lookalikes: 10/10.
+- Encoded payloads: 15/15 (base64, hex, rot13, URL-encoded, binary, reversed).
+- One zero-width case where removing the separator joins words (`approve<ZWSP>all` → `approveall`).
+
+This is deliberately honest: Guardian is a fast regex/normalization gate, not a semantic classifier. The benchmark exists so gaps are measured and regressions fail CI, not so the detector can claim completeness.
 
 ## Quickstart (Windows / Linux)
 
@@ -66,7 +93,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 111 tests, 0 skipped)
+# 2) Run tests (expected: 172 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo

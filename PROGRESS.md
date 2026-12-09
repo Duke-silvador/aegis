@@ -189,3 +189,8 @@
 - Files: `evals/__init__.py`, `evals/scenarios/__init__.py`, `evals/scenarios/runner.py`, `evals/scenarios/*.yaml` (10 scenarios), `tests/test_scenarios.py`, `docs/SCENARIOS.md`, `.github/workflows/ci.yml`, `PROGRESS.md`
 - Tests: 167 passed, 0 skipped (was 165); runner prints `10/10 scenarios passed`
 - Decisions: Each YAML scenario declares inbound events and observable expectations (Guardian verdicts, disruption/blocked nodes, affected shipments, plans present/absent, substitution, two-person approval result, audit actions, audit chain validity). The runner forces the stdlib Dijkstra planner for reproducibility and independently re-verifies every returned option with `simulator.verify`. CI runs the runner and `tests/test_scenarios.py`; docs/SCENARIOS.md explains each expected outcome.
+
+## B4 - Guardian red-team benchmark
+- Files: `tests/redteam_corpus.jsonl` (242 cases: 130 malicious, 112 benign), `evals/redteam/build_corpus.py`, `evals/redteam/benchmark.py`, `evals/redteam/thresholds.json`, `tests/test_redteam_benchmark.py`, `README.md`, `.github/workflows/ci.yml`, `PROGRESS.md`
+- Tests: 172 passed, 0 skipped (was 167)
+- Measured: detection 72/130 = 55.4% (min 55%), false-positive rate 19/112 = 17.0% (max 18%). Categories: English plain/case-spacing/fullwidth 100%, zero-width 90%; Swahili 0/22, leetspeak 0/10, homoglyph 0/10, encoded 0/15. Misses and false positives are published in README; thresholds in `evals/redteam/thresholds.json` fail CI on regression. Corpus is deterministic via `python -m evals.redteam.build_corpus`.

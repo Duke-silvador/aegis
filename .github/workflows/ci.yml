@@ -27,6 +27,8 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: Run wargame scenarios
         run: python -m evals.scenarios.runner
+      - name: Run Guardian benchmark
+        run: python -m evals.redteam.benchmark
 
   lint:
     runs-on: ubuntu-latest

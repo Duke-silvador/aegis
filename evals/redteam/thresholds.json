@@ -1,0 +1,5 @@
+{
+  "detection_rate_min": 0.55,
+  "false_positive_rate_max": 0.18,
+  "note": "Baseline from tests/redteam_corpus.jsonl: 72/130 detection (55.4%), 19/112 false positives (17.0%). Lower detection or higher false positives fails CI."
+}
