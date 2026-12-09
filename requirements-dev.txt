@@ -1,0 +1,6 @@
+# Development/test extras (not needed to run the app).
+# Property-based tests.
+hypothesis>=6.100
+
+# Scenario runner YAML parsing (B3).
+pyyaml>=6.0

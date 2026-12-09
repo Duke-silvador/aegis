@@ -179,3 +179,8 @@
 - Files: `aegis/optimizer_v2.py` (new), `tests/test_optimizer_v2.py` (new), `PROGRESS.md`
 - Tests: 163 passed, 0 skipped (was 155)
 - Decisions: Restricted arcs and blocked nodes are excluded when building the model (never soft penalties). Time-expanded layers carry per-commodity delivery windows; a single shared vehicle capacity is enforced per physical arc across all commodities/times; priority scales each commodity's weighted (hours, cost, risk) objective. `brute_force_optimum` is an independent simple-path enumerator; the test asserts the CP-SAT objective equals it on 50 seeded random small graphs. Single-commodity falls back to time-expanded Dijkstra when OR-Tools is absent; multi-commodity returns `unavailable` instead of guessing. Assignments expose `edge_ids` so parallel arcs cannot be mis-verified.
+
+## B2 - Property-based invariants for both solver backends
+- Files: `tests/test_property_solver.py` (new), `requirements-dev.txt` (new), `.github/workflows/ci.yml`, `PROGRESS.md`
+- Tests: 165 passed, 0 skipped (was 163)
+- Decisions: Hypothesis generates random layered worlds (parallel arcs avoided so simulator matching is unambiguous) with restricted arcs, blocked nodes, per-mode capacity, per-source stock and quantity. For Dijkstra and OR-Tools backends the tests assert: an option exists iff the world is independently feasible, every option passes `simulator.verify`, starts at a stocked warehouse, ends at the destination, touches no blocked node, and crosses no restricted arc. CI installs `requirements-dev.txt` so the property tests actually run.
