@@ -164,3 +164,8 @@
 - Files: `api/main.py`, `tests/test_worker_guard.py` (new), `README.md`, `.env.example`, `PROGRESS.md`
 - Tests: 144 passed, 0 skipped
 - Decisions: API state is a module-level in-memory dict, so it is single-worker only. `ensure_worker_safety()` runs at import and in the FastAPI lifespan: `WEB_CONCURRENCY>1` raises unless `AEGIS_SHARED_STATE_BACKEND` (`redis`|`postgres`|`postgresql`) and `AEGIS_SHARED_STATE_URL` are both set as an explicit assertion that shared state is provisioned. No shared backend ships with the prototype. README and `.env.example` document the limitation and the required gate variables.
+
+## S8 - Align security docs with code, clean test warnings
+- Files: `docs/SECURITY.md`, `docs/COMPLIANCE-ALIGNMENT.md`, `tests/__init__.py`, `tests/support.py` (new), `tests/test_security_docs.py` (new), `tests/test_auth.py`, `tests/test_api.py`, `PROGRESS.md`
+- Tests: 151 passed, 0 skipped, 0 third-party warnings
+- Decisions: SECURITY.md now documents JWT role auth on reads/decisions, dev-only admin reset, the shared two-person rule, signed audit `sig_mode`/pinned key, `PERSISTENCE_FAILED`, CycloneDX SBOM, and the single-worker limit; stale "no auth/no SBOM/no multi-person" claims removed. COMPLIANCE-ALIGNMENT.md updated to match and lists remaining honest gaps. JWT test secret centralized in `tests/support.py` at >=32 bytes; the negative wrong-secret test now also uses a >=32-byte value. `tests/__init__.py` filters known third-party warnings (`StarletteDeprecationWarning`, `InsecureKeyLengthWarning`). Regression tests assert doc/code consistency and warning filtering.

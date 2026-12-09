@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests.support import TEST_JWT_SECRET
+
 try:
     from fastapi.testclient import TestClient
     import api.main as api_main
@@ -18,7 +20,7 @@ class ApiTests(unittest.TestCase):
         api_main.DB_PATH = os.path.join(self.td.name, "test.db")
         api_main.STATE.clear()
         os.environ["AEGIS_DEV_AUTH"] = "1"
-        os.environ["AEGIS_JWT_SECRET"] = "test-secret-not-real"
+        os.environ["AEGIS_JWT_SECRET"] = TEST_JWT_SECRET
         self.client = TestClient(api_main.app)
         self.tok_a = self._token("officer-a")
         self.tok_b = self._token("officer-b")

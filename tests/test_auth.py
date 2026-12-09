@@ -2,12 +2,13 @@ import os
 import time
 import unittest
 from aegis.auth import decode_token, issue_dev_token, require_role, AuthError, dev_mode_enabled
+from tests.support import TEST_JWT_SECRET
 
 
 class AuthTests(unittest.TestCase):
     def setUp(self):
         os.environ["AEGIS_DEV_AUTH"] = "1"
-        os.environ["AEGIS_JWT_SECRET"] = "test-secret-not-real"
+        os.environ["AEGIS_JWT_SECRET"] = TEST_JWT_SECRET
 
     def tearDown(self):
         os.environ.pop("AEGIS_DEV_AUTH", None)
@@ -29,7 +30,7 @@ class AuthTests(unittest.TestCase):
 
     def test_wrong_secret_rejected(self):
         tok = issue_dev_token("alice", "approver")
-        os.environ["AEGIS_JWT_SECRET"] = "different-secret"
+        os.environ["AEGIS_JWT_SECRET"] = "a-different-jwt-secret-that-is-32-bytes!"
         with self.assertRaises(AuthError):
             decode_token(tok)
 
@@ -37,7 +38,7 @@ class AuthTests(unittest.TestCase):
         # manually craft expired via issue then decode path; easier to use internal
         from aegis.auth import _jwt_encode_hs256, DEV_SECRET
         payload = {"sub":"a","role":"approver","exp": int(time.time()) - 10}
-        tok = _jwt_encode_hs256(payload, "test-secret-not-real")
+        tok = _jwt_encode_hs256(payload, TEST_JWT_SECRET)
         with self.assertRaises(AuthError):
             decode_token(tok)
 
