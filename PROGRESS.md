@@ -124,3 +124,8 @@
 - Files: `docs/COMPLIANCE-ALIGNMENT.md` (new)
 - Tests: 111 passed, 0 skipped (docs-only change)
 - Decisions: Mapped NIST SP 800-53 families (AC/AU/IA/SC/SI/SR) and NIST AI RMF functions to concrete code/files with honest "Not implemented" column; explicit non-certification statement.
+
+## Hardening 10 - README/USERS/Technology Map + push
+- Files: `README.md` (updated test count 111, features, env vars, Technology Map, honest limitations), `docs/USERS.md` (new), `PROGRESS.md`
+- Tests: 111 passed, 0 skipped
+- Decisions: Documented demo-grade auth/two-person rule, air-gapped mode, DDIL, signed audit, supply-chain controls; kept honest non-certification/non-production language.
