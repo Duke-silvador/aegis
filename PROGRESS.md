@@ -174,3 +174,8 @@
 - Files: `docs/TASKS.md`, `docs/THREAT-MODEL.md`, `tests/test_docs_consistency.py` (new), `PROGRESS.md`
 - Tests: 155 passed, 0 skipped
 - Decisions: TASKS.md now marks auth/RBAC and SBOM CI as DONE; THREAT-MODEL.md residual gaps reflect JWT role auth, two-person approval, and signed audit instead of "no auth". A new test scans every `docs/*.md` for nine known-stale phrases and asserts the current claims exist.
+
+## B1 - Multi-commodity time-expanded optimizer (CP-SAT)
+- Files: `aegis/optimizer_v2.py` (new), `tests/test_optimizer_v2.py` (new), `PROGRESS.md`
+- Tests: 163 passed, 0 skipped (was 155)
+- Decisions: Restricted arcs and blocked nodes are excluded when building the model (never soft penalties). Time-expanded layers carry per-commodity delivery windows; a single shared vehicle capacity is enforced per physical arc across all commodities/times; priority scales each commodity's weighted (hours, cost, risk) objective. `brute_force_optimum` is an independent simple-path enumerator; the test asserts the CP-SAT objective equals it on 50 seeded random small graphs. Single-commodity falls back to time-expanded Dijkstra when OR-Tools is absent; multi-commodity returns `unavailable` instead of guessing. Assignments expose `edge_ids` so parallel arcs cannot be mis-verified.
