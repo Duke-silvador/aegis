@@ -78,7 +78,13 @@ let state = null;
 function esc(s){return String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function pill(text, cls){return `<span class="pill ${cls||''}">${esc(text)}</span>`}
 async function load(){
-  const r = await fetch('/api/state'); state = await r.json(); render();
+  const r = await fetch('/api/state',{headers:authHeaders()});
+  if(!r.ok){
+    const j = await r.json().catch(()=>({}));
+    $('plans').innerHTML = '<div class="bad">Auth required ('+esc(r.status)+'): '+esc(j.detail||'missing or invalid token')+'. Use Dev token (AEGIS_DEV_AUTH=1) or paste a JWT.</div>';
+    return;
+  }
+  state = await r.json(); render();
 }
 function render(){
   $('auditBadge').innerHTML = state.audit_valid ? 'Audit chain: VALID ('+state.audit_count+')' : 'Audit chain: BROKEN';
@@ -167,6 +173,7 @@ $('devTokBtn').onclick=async()=>{
   if(!r.ok){ alert('Dev token unavailable: '+JSON.stringify(j.detail||j)); return; }
   $('token').value = j.token;
   localStorage.setItem('aegis-token', j.token);
+  await load();
   alert('Dev token issued for '+j.sub+' ('+j.role+'). Use a different subject for second approval.');
 };
 $('refreshBtn').onclick=load;

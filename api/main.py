@@ -24,6 +24,9 @@ app = FastAPI(title="AEGIS-LOG (Synthetic Prototype)", version="0.1.0")
 
 STATE: dict[str, Any] = {}
 
+READ_ROLES = ["viewer", "planner", "approver", "auditor", "admin"]
+APPROVER_ROLES = ["approver", "admin"]
+
 
 class ApproveRequest(BaseModel):
     shipment: str = Field(..., min_length=1, max_length=64)
@@ -90,7 +93,8 @@ def index():
 
 
 @app.get("/api/state")
-def get_state():
+def get_state(authorization: str | None = Header(default=None)):
+    _auth(authorization, READ_ROLES)
     s = _get_state()
     audit = s["audit"]
     plans = {ship: [_serialize_option(o) for o in opts] for ship, opts in s["plans"].items()}
@@ -113,7 +117,7 @@ def get_state():
 
 @app.post("/api/approve")
 def approve(req: ApproveRequest, authorization: str | None = Header(default=None)):
-    claims = _auth(authorization, ["approver", "admin"])
+    claims = _auth(authorization, APPROVER_ROLES)
     s = _get_state()
     plans = s["plans"]
     if req.shipment not in plans:
@@ -166,7 +170,7 @@ def approve(req: ApproveRequest, authorization: str | None = Header(default=None
 
 @app.post("/api/reject")
 def reject(req: RejectRequest, authorization: str | None = Header(default=None)):
-    claims = _auth(authorization, ["approver", "admin"])
+    claims = _auth(authorization, APPROVER_ROLES)
     s = _get_state()
     if req.shipment not in s["plans"]:
         raise HTTPException(status_code=404, detail="unknown shipment")
@@ -176,7 +180,8 @@ def reject(req: RejectRequest, authorization: str | None = Header(default=None))
 
 
 @app.get("/api/audit")
-def get_audit():
+def get_audit(authorization: str | None = Header(default=None)):
+    _auth(authorization, READ_ROLES)
     s = _get_state()
     audit = s["audit"]
     return {"valid": audit.verify(), "count": len(audit.entries), "entries": audit.entries[-100:]}
@@ -193,7 +198,7 @@ def dev_token(req: DevTokenRequest):
     # Local dev-only helper. Disabled unless AEGIS_DEV_AUTH=1.
     if not dev_mode_enabled():
         raise HTTPException(status_code=404, detail="dev auth disabled")
-    if req.role not in {"approver", "admin", "viewer"}:
+    if req.role not in set(READ_ROLES):
         raise HTTPException(status_code=400, detail="invalid role")
     from aegis.auth import issue_dev_token
     token = issue_dev_token(req.sub, req.role, req.clearance)

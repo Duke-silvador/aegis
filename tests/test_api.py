@@ -35,8 +35,11 @@ class ApiTests(unittest.TestCase):
     def _auth(self, tok):
         return {"Authorization": f"Bearer {tok}"}
 
+    def _get(self, path):
+        return self.client.get(path, headers=self._auth(self.tok_a))
+
     def test_state_endpoint(self):
-        r = self.client.get("/api/state")
+        r = self._get("/api/state")
         self.assertEqual(r.status_code, 200)
         j = r.json()
         self.assertIn("disruptions", j)
@@ -46,7 +49,7 @@ class ApiTests(unittest.TestCase):
         self.assertGreaterEqual(len(j["guardian_rejected"]), 2)  # E3 injection, E4 tampered
 
     def test_approve_verifies_and_records(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         # first approval -> pending (two-person rule)
         r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_a))
@@ -62,11 +65,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(j2["status"], "approved")
         self.assertTrue(j2["audit_valid"])
         # state shows approval
-        state2 = self.client.get("/api/state").json()
+        state2 = self._get("/api/state").json()
         self.assertIn(ship, state2["approved"])
 
     def test_two_person_rule_blocks_same_approver(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         r1 = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0}, headers=self._auth(self.tok_a))
         self.assertEqual(r1.status_code, 200)
@@ -74,13 +77,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r2.status_code, 409)
 
     def test_approve_requires_auth(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 0})
         self.assertEqual(r.status_code, 401)
 
     def test_approve_invalid_index(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         # out of schema range -> Pydantic validation error (422)
         r = self.client.post("/api/approve", json={"shipment": ship, "option_index": 999}, headers=self._auth(self.tok_a))
@@ -90,15 +93,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r2.status_code, 400)
 
     def test_reject_endpoint(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))
         r = self.client.post("/api/reject", json={"shipment": ship, "reason": "test"}, headers=self._auth(self.tok_a))
         self.assertEqual(r.status_code, 200)
-        state2 = self.client.get("/api/state").json()
+        state2 = self._get("/api/state").json()
         self.assertIn(ship, state2["rejected_shipments"])
 
+    def test_read_endpoints_role_matrix(self):
+        for role in ("viewer", "planner", "approver", "auditor", "admin"):
+            tok = self._token("user-" + role, role=role)
+            for path in ("/api/state", "/api/audit"):
+                r = self.client.get(path, headers=self._auth(tok))
+                self.assertEqual(r.status_code, 200, (role, path, r.text))
+
+    def test_read_endpoints_fail_closed(self):
+        for path in ("/api/state", "/api/audit"):
+            self.assertEqual(self.client.get(path).status_code, 401)
+            self.assertEqual(self.client.get(path, headers=self._auth("not-a-jwt")).status_code, 401)
+        unknown = self._token("intruder", role="intruder")
+        self.assertEqual(self.client.get("/api/state", headers=self._auth(unknown)).status_code, 403)
+        self.assertEqual(self.client.get("/api/audit", headers=self._auth(unknown)).status_code, 403)
+
     def test_reset_requires_admin_and_dev_mode(self):
-        state = self.client.get("/api/state").json()
+        state = self._get("/api/state").json()
         before = state["audit_count"]
         # no token -> 401
         self.assertEqual(self.client.post("/api/reset").status_code, 401)
@@ -108,7 +126,7 @@ class ApiTests(unittest.TestCase):
         admin = self._token("admin-a", role="admin")
         r = self.client.post("/api/reset", headers=self._auth(admin))
         self.assertEqual(r.status_code, 200)
-        after = self.client.get("/api/state").json()["audit_count"]
+        after = self._get("/api/state").json()["audit_count"]
         self.assertGreaterEqual(after, before)
 
     def test_reset_disabled_when_dev_auth_off(self):

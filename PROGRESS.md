@@ -144,3 +144,8 @@
 - Files: `api/main.py`, `aegis/orchestrator.py`, `api/index.html`, `tests/test_api.py`, `PROGRESS.md`
 - Tests: 125 passed, 0 skipped
 - Decisions: `/api/reset` is unavailable (404) unless `AEGIS_DEV_AUTH=1` and requires an `admin` token. Reset reuses the existing audit log, records `RESET_REQUESTED`, and re-runs the pipeline into it, so audit count never decreases. Orchestrator `run()` accepts an optional audit log for this.
+
+## S4 - Authenticate all read endpoints
+- Files: `api/main.py`, `api/index.html`, `tests/test_api.py`, `PROGRESS.md`
+- Tests: 127 passed, 0 skipped
+- Decisions: `/api/state` and `/api/audit` require a valid bearer token with role `viewer`, `planner`, `approver`, `auditor`, or `admin`; missing/invalid token -> 401, unknown role -> 403. Dev token endpoint accepts the same role set. Dashboard sends the token on reads and shows an auth-required message when absent. Existing API tests now authenticate reads instead of relying on anonymous access.
