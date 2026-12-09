@@ -134,3 +134,8 @@
 - Files: `aegis/audit.py`, `tests/test_audit_signed.py`, `PROGRESS.md`
 - Tests: 116 passed, 0 skipped
 - Decisions: Genesis entry records `sig_mode` (`ed25519` or `unsigned`). Signed logs require `sig`/`sig_alg`/`pub` on every entry, signatures must verify, and all `pub` values must match the instance key or the first entry's pinned key. Unsigned mode is accepted only when explicitly recorded and contains no partial signatures. Missing/legacy mode is rejected.
+
+## S2 - Independent simulator verification
+- Files: `aegis/simulator.py`, `tests/test_simulator.py`, `PROGRESS.md`
+- Tests: 123 passed, 0 skipped
+- Decisions: Simulator now rejects fabricated legs, wrong start/end, blocked/restricted legs, mode-capacity overflow, insufficient stock, and claimed hours/cost that differ from the summed edge totals (0.01 tolerance). Still independent of solver code.
