@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from aegis import guardian, simulator
+from aegis.approvals import ApprovalError
 from aegis.audit import AuditLog
 from aegis.auth import decode_token, require_role, AuthError, dev_mode_enabled
 from aegis.orchestrator import run as run_pipeline
@@ -67,9 +67,10 @@ def _fresh_state(audit: AuditLog | None = None) -> dict[str, Any]:
         "disruptions": res["disruptions"],
         "impact": res["impact"],
         "plans": res["plans"],
-        "approved": {},
-        "rejected_shipments": {},
-        "pending_approvals": {},  # shipment -> {option_index, by}
+        "approved": res["approved"],
+        "rejected_shipments": res["rejected_shipments"],
+        "pending_approvals": res["pending_approvals"],  # shipment -> {option_index, by}
+        "approval_gate": res["approval_gate"],
         "audit": audit,
         "guardian_rejected": rejected,
     }
@@ -122,40 +123,18 @@ def approve(req: ApproveRequest, authorization: str | None = Header(default=None
     plans = s["plans"]
     if req.shipment not in plans:
         raise HTTPException(status_code=404, detail="unknown shipment")
-    if req.shipment in s["approved"] or req.shipment in s["rejected_shipments"]:
-        raise HTTPException(status_code=409, detail="shipment already decided")
-    opts = plans[req.shipment]
-    if req.option_index < 0 or req.option_index >= len(opts):
-        raise HTTPException(status_code=400, detail="invalid option_index")
-    option = opts[req.option_index]
-    # HARD RULE: independently re-verify via simulator before recording approval
-    blocked = set(s["impact"].get("blocked_nodes", []))
-    check = simulator.verify(option, blocked)
-    if not check["passed"]:
-        s["audit"].record("human_officer", "APPROVAL_BLOCKED", {
-            "shipment": req.shipment, "option": option.get("label"), "problems": check["problems"], "by": claims.get("sub")})
-        raise HTTPException(status_code=409, detail={"message": "option failed re-verification", "problems": check["problems"]})
-
-    # Two-person rule: first distinct approver creates pending; second distinct approver finalizes.
-    pending = s.setdefault("pending_approvals", {})
-    existing = pending.get(req.shipment)
-    if existing is None or existing.get("option_index") != req.option_index:
-        pending[req.shipment] = {"option_index": req.option_index, "by": claims.get("sub"), "label": option.get("label")}
-        s["audit"].record("human_officer", "APPROVAL_PENDING", {
-            "shipment": req.shipment, "option": option.get("label"), "by": claims.get("sub"), "role": claims.get("role")})
-        return {"ok": True, "status": "pending_second_approval", "shipment": req.shipment, "audit_valid": s["audit"].verify()}
-    if existing.get("by") == claims.get("sub"):
-        raise HTTPException(status_code=409, detail="two-person rule: second distinct approver required")
-    # only human approval path records approval
-    s["audit"].record("human_officer", "APPROVED", {
-        "shipment": req.shipment,
-        "option": option.get("label"),
-        "warehouse": option.get("warehouse"),
-        "path": option.get("path"),
-        "approved_by": [existing.get("by"), claims.get("sub")],
-    })
+    gate = s["approval_gate"]
+    try:
+        outcome = gate.approve(req.shipment, req.option_index, plans[req.shipment],
+                               claims.get("sub"), claims.get("role"))
+    except ApprovalError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
+    if outcome["status"] == "pending_second_approval":
+        return {"ok": True, "status": "pending_second_approval", "shipment": req.shipment,
+                "audit_valid": s["audit"].verify()}
+    option = outcome["approved"]
+    # keep the API-facing shape stable
     s["approved"][req.shipment] = _serialize_option(option)
-    del pending[req.shipment]
     # persist
     persisted = False
     try:
@@ -184,11 +163,10 @@ def reject(req: RejectRequest, authorization: str | None = Header(default=None))
     s = _get_state()
     if req.shipment not in s["plans"]:
         raise HTTPException(status_code=404, detail="unknown shipment")
-    if req.shipment in s["approved"] or req.shipment in s["rejected_shipments"]:
-        raise HTTPException(status_code=409, detail="shipment already decided")
-    s.get("pending_approvals", {}).pop(req.shipment, None)
-    s["audit"].record("human_officer", "REJECTED_BY_HUMAN", {"shipment": req.shipment, "reason": req.reason, "by": claims.get("sub")})
-    s["rejected_shipments"][req.shipment] = req.reason
+    try:
+        s["approval_gate"].reject(req.shipment, req.reason, claims.get("sub"))
+    except ApprovalError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
     return {"ok": True, "shipment": req.shipment, "audit_valid": s["audit"].verify()}
 
 

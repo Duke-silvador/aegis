@@ -154,3 +154,8 @@
 - Files: `api/main.py`, `tests/test_api.py`, `PROGRESS.md`
 - Tests: 131 passed, 0 skipped
 - Decisions: Approve/reject return 409 once a shipment is approved or rejected, in either order. Pending approvals are cleared on reject. Persistence failures now record `PERSISTENCE_FAILED` in the signed audit and return `persisted:false`; approval remains in-memory but is never reported as persisted.
+
+## S6 - Shared two-person approval core
+- Files: `aegis/approvals.py` (new), `aegis/orchestrator.py`, `api/main.py`, `main.py`, `tests/test_approvals.py` (new), `PROGRESS.md`
+- Tests: 138 passed, 0 skipped
+- Decisions: `TwoPersonApproval` owns pending/approved/rejected state, simulator re-verification, same-actor rejection, double-decision rejection, and audit records. API and orchestrator use it; CLI prompts two distinct actors and calls it. Orchestrator approver callback now receives `(shipment, options, gate)`.

@@ -1,5 +1,6 @@
 """Orchestrator: runs the pipeline. Never changes orders itself; only a human approval does."""
 from .audit import AuditLog
+from .approvals import TwoPersonApproval
 from . import guardian, threat_monitor, impact, solver, simulator, priority, substitution, fusion, robust
 from .simdata import sample_events
 
@@ -24,10 +25,14 @@ def run(events=None, approver=None, audit=None):
                     "shipment": row["shipment"], "requested_niin": row["niin"], "used_niin": used_niin})
             verified = simulator.simulate_all(opts, blocked, audit)
             plans[row["shipment"]] = robust.rank_options(verified)
-    result = {"disruptions": disruptions, "impact": imp, "plans": plans, "approved": {}, "audit": audit}
-    for ship, opts in plans.items():
-        choice = approver(ship, opts) if approver else None   # None = waiting for human
-        if choice is not None:
-            audit.record("human_officer", "APPROVED", {"shipment": ship, "option": opts[choice]["label"]})
-            result["approved"][ship] = opts[choice]
+    gate = TwoPersonApproval(audit, blocked)
+    result = {
+        "disruptions": disruptions, "impact": imp, "plans": plans,
+        "approved": gate.approved, "rejected_shipments": gate.rejected,
+        "pending_approvals": gate.pending, "approval_gate": gate, "audit": audit,
+    }
+    if approver:
+        # The approver callback must call the shared gate; this keeps CLI and API on one rule.
+        for ship, opts in plans.items():
+            approver(ship, opts, gate)
     return result
