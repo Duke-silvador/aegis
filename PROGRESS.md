@@ -169,3 +169,8 @@
 - Files: `docs/SECURITY.md`, `docs/COMPLIANCE-ALIGNMENT.md`, `tests/__init__.py`, `tests/support.py` (new), `tests/test_security_docs.py` (new), `tests/test_auth.py`, `tests/test_api.py`, `PROGRESS.md`
 - Tests: 151 passed, 0 skipped, 0 third-party warnings
 - Decisions: SECURITY.md now documents JWT role auth on reads/decisions, dev-only admin reset, the shared two-person rule, signed audit `sig_mode`/pinned key, `PERSISTENCE_FAILED`, CycloneDX SBOM, and the single-worker limit; stale "no auth/no SBOM/no multi-person" claims removed. COMPLIANCE-ALIGNMENT.md updated to match and lists remaining honest gaps. JWT test secret centralized in `tests/support.py` at >=32 bytes; the negative wrong-secret test now also uses a >=32-byte value. `tests/__init__.py` filters known third-party warnings (`StarletteDeprecationWarning`, `InsecureKeyLengthWarning`). Regression tests assert doc/code consistency and warning filtering.
+
+## D0 - Remove stale doc claims and guard them
+- Files: `docs/TASKS.md`, `docs/THREAT-MODEL.md`, `tests/test_docs_consistency.py` (new), `PROGRESS.md`
+- Tests: 155 passed, 0 skipped
+- Decisions: TASKS.md now marks auth/RBAC and SBOM CI as DONE; THREAT-MODEL.md residual gaps reflect JWT role auth, two-person approval, and signed audit instead of "no auth". A new test scans every `docs/*.md` for nine known-stale phrases and asserts the current claims exist.

@@ -20,10 +20,12 @@ Rule: keep `python -m unittest discover -s tests -t .` green; add tests for new 
 | T9. LLM explainer | DONE | Deterministic template default; optional Ollama/Anthropic; display-only. |
 | T11. Docker + CI | DONE | Dockerfile/compose/CI added; compose config validated; image build not runtime-verified in this session. |
 | 14. Final polish | DONE | README/ARCHITECTURE/TASKS/LICENSE updated; limitations documented. |
+| S1–S8 hardening | DONE | Signed-audit mode/pinned key, independent simulator checks, dev-admin reset, read auth, double-decision guards, shared two-person core, single-worker guard, doc alignment. |
+| Auth/RBAC for dashboard | DONE | JWT roles on `/api/state` and `/api/audit` (`viewer/planner/approver/auditor/admin`); `approver/admin` for decisions; dev-only admin reset. See `aegis/auth.py`, `api/main.py`. |
+| SBOM + dependency scanning in CI | DONE | CycloneDX SBOM, Hadolint, Trivy, and cosign workflow in `.github/workflows/ci.yml`; see `docs/SUPPLY-CHAIN.md`. |
 
 ## Remaining / future (not required now)
-- Real auth/RBAC for dashboard (SKIPPED: demo scope).
-- SBOM + dependency scanning in CI (SKIPPED: can be added; not verified here).
+- Enterprise IdP/SSO/MFA and object-level authorization (demo JWT roles only).
 - Real signed/provenanced feeds (SKIPPED: synthetic demo).
 - Postgres/PostGIS/Neo4j/K8s (SKIPPED: optional, not needed for prototype).
 - Full OR-Tools runtime in CI image (SKIPPED: package optional; fallback tested).
