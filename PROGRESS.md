@@ -129,3 +129,8 @@
 - Files: `README.md` (updated test count 111, features, env vars, Technology Map, honest limitations), `docs/USERS.md` (new), `PROGRESS.md`
 - Tests: 111 passed, 0 skipped
 - Decisions: Documented demo-grade auth/two-person rule, air-gapped mode, DDIL, signed audit, supply-chain controls; kept honest non-certification/non-production language.
+
+## S1 - Enforce signed-audit mode and pinned key
+- Files: `aegis/audit.py`, `tests/test_audit_signed.py`, `PROGRESS.md`
+- Tests: 116 passed, 0 skipped
+- Decisions: Genesis entry records `sig_mode` (`ed25519` or `unsigned`). Signed logs require `sig`/`sig_alg`/`pub` on every entry, signatures must verify, and all `pub` values must match the instance key or the first entry's pinned key. Unsigned mode is accepted only when explicitly recorded and contains no partial signatures. Missing/legacy mode is rejected.
