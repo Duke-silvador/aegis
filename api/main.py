@@ -3,6 +3,7 @@ Human approval is the only path that records an approved order."""
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,45 @@ from aegis.simdata import sample_events
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("AEGIS_DB_PATH", "aegis.db")
 
-app = FastAPI(title="AEGIS-LOG (Synthetic Prototype)", version="0.1.0")
+SHARED_BACKENDS = {"redis", "postgres", "postgresql"}
+
+
+def ensure_worker_safety(env=None) -> None:
+    """Refuse multi-worker startup unless shared state is explicitly configured.
+
+    API plans and approval state live in a module-level in-memory dict. Multiple
+    workers would diverge and break the two-person/audit guarantees.
+    """
+    env = os.environ if env is None else env
+    raw = str(env.get("WEB_CONCURRENCY", "1")).strip() or "1"
+    try:
+        workers = int(raw)
+    except ValueError:
+        workers = 1
+    if workers <= 1:
+        return
+    backend = (env.get("AEGIS_SHARED_STATE_BACKEND") or "").strip().lower()
+    url = (env.get("AEGIS_SHARED_STATE_URL") or "").strip()
+    if backend in SHARED_BACKENDS and url:
+        return
+    raise RuntimeError(
+        f"WEB_CONCURRENCY={workers} requires a shared state backend; "
+        "AEGIS-LOG state is in-memory and single-worker only. Set "
+        "AEGIS_SHARED_STATE_BACKEND (redis|postgres|postgresql) and "
+        "AEGIS_SHARED_STATE_URL, or run one worker."
+    )
+
+
+ensure_worker_safety()
+
+
+@asynccontextmanager
+async def _lifespan(app):
+    ensure_worker_safety()
+    yield
+
+
+app = FastAPI(title="AEGIS-LOG (Synthetic Prototype)", version="0.1.0", lifespan=_lifespan)
 
 STATE: dict[str, Any] = {}
 

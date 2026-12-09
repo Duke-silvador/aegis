@@ -159,3 +159,8 @@
 - Files: `aegis/approvals.py` (new), `aegis/orchestrator.py`, `api/main.py`, `main.py`, `tests/test_approvals.py` (new), `PROGRESS.md`
 - Tests: 138 passed, 0 skipped
 - Decisions: `TwoPersonApproval` owns pending/approved/rejected state, simulator re-verification, same-actor rejection, double-decision rejection, and audit records. API and orchestrator use it; CLI prompts two distinct actors and calls it. Orchestrator approver callback now receives `(shipment, options, gate)`.
+
+## S7 - Document and enforce single-worker state
+- Files: `api/main.py`, `tests/test_worker_guard.py` (new), `README.md`, `.env.example`, `PROGRESS.md`
+- Tests: 144 passed, 0 skipped
+- Decisions: API state is a module-level in-memory dict, so it is single-worker only. `ensure_worker_safety()` runs at import and in the FastAPI lifespan: `WEB_CONCURRENCY>1` raises unless `AEGIS_SHARED_STATE_BACKEND` (`redis`|`postgres`|`postgresql`) and `AEGIS_SHARED_STATE_URL` are both set as an explicit assertion that shared state is provisioned. No shared backend ships with the prototype. README and `.env.example` document the limitation and the required gate variables.

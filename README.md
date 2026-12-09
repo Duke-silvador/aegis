@@ -87,6 +87,10 @@ docker compose up --build
 # open http://127.0.0.1:8000
 ```
 
+## State and concurrency (read this)
+
+The API keeps plans, pending approvals, and decisions in a **module-level in-memory dict**. Run **one worker**. With `WEB_CONCURRENCY>1`, startup **refuses to run** unless `AEGIS_SHARED_STATE_BACKEND` (`redis`, `postgres`, or `postgresql`) and `AEGIS_SHARED_STATE_URL` are set as an explicit assertion that shared state exists. No shared-state backend ships with this prototype; multi-worker deployment is unsupported and would break two-person/audit consistency.
+
 ## Environment variables (optional)
 
 See `.env.example`. The app runs fully without any API key.
@@ -99,6 +103,8 @@ See `.env.example`. The app runs fully without any API key.
 - `LLM_PROVIDER` - `mock` (default), `ollama`, or `anthropic`
 - `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` - only if using Anthropic explainer
 - `OLLAMA_HOST` / `OLLAMA_MODEL` - only if using Ollama explainer
+- `WEB_CONCURRENCY` - worker count; must stay `1` unless a shared state backend is configured
+- `AEGIS_SHARED_STATE_BACKEND` / `AEGIS_SHARED_STATE_URL` - explicit shared-state gate for `WEB_CONCURRENCY>1` (backend not included)
 
 ## Project layout
 
@@ -133,6 +139,7 @@ main.py                 # CLI demo
 - **Auth is demo-grade.** JWT + two-person rule are implemented, but no MFA/CAC/mTLS, no production IdP hardening, and dev HS256 fallback exists only when `AEGIS_DEV_AUTH=1`.
 - **No real provenance.** Feeds are not cryptographically signed.
 - **Simple models.** Demand/readiness/risk models are intentionally simple and deterministic for demo purposes.
+- **Single-worker state.** Plans and approvals are in-memory. `WEB_CONCURRENCY>1` is refused at startup unless a shared-state backend is configured, and no such backend is implemented here.
 - **Dependency/environment sensitivity.** Use a clean Python 3.12/3.13 venv. On this machine, system Python 3.14 had a broken FastAPI/Starlette install; the clean venv resolves it.
 - **Not for real decisions.** Outputs are illustrative only.
 
