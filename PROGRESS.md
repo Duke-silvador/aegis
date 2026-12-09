@@ -184,3 +184,8 @@
 - Files: `tests/test_property_solver.py` (new), `requirements-dev.txt` (new), `.github/workflows/ci.yml`, `PROGRESS.md`
 - Tests: 165 passed, 0 skipped (was 163)
 - Decisions: Hypothesis generates random layered worlds (parallel arcs avoided so simulator matching is unambiguous) with restricted arcs, blocked nodes, per-mode capacity, per-source stock and quantity. For Dijkstra and OR-Tools backends the tests assert: an option exists iff the world is independently feasible, every option passes `simulator.verify`, starts at a stocked warehouse, ends at the destination, touches no blocked node, and crosses no restricted arc. CI installs `requirements-dev.txt` so the property tests actually run.
+
+## B3 - Wargame scenarios and runner
+- Files: `evals/__init__.py`, `evals/scenarios/__init__.py`, `evals/scenarios/runner.py`, `evals/scenarios/*.yaml` (10 scenarios), `tests/test_scenarios.py`, `docs/SCENARIOS.md`, `.github/workflows/ci.yml`, `PROGRESS.md`
+- Tests: 167 passed, 0 skipped (was 165); runner prints `10/10 scenarios passed`
+- Decisions: Each YAML scenario declares inbound events and observable expectations (Guardian verdicts, disruption/blocked nodes, affected shipments, plans present/absent, substitution, two-person approval result, audit actions, audit chain validity). The runner forces the stdlib Dijkstra planner for reproducibility and independently re-verifies every returned option with `simulator.verify`. CI runs the runner and `tests/test_scenarios.py`; docs/SCENARIOS.md explains each expected outcome.

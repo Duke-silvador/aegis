@@ -25,6 +25,8 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Run unit tests
         run: python -m unittest discover -s tests -t . -v
+      - name: Run wargame scenarios
+        run: python -m evals.scenarios.runner
 
   lint:
     runs-on: ubuntu-latest
@@ -34,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile check
-        run: python -m compileall aegis api main.py
+        run: python -m compileall aegis api evals main.py
 
   supply-chain:
     runs-on: ubuntu-latest

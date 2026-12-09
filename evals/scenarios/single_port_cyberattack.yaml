@@ -1,0 +1,23 @@
+id: single_port_cyberattack
+name: Single port cyberattack (PORT_X)
+description: >
+  Ransomware closes the PORT_X terminal. The port is blocked, inbound shipments
+  through it are impacted, and the primary 014567890 lot cannot move by air
+  because it exceeds air capacity, so substitution is required.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: cyberattack
+    node: PORT_X
+    severity: 0.9
+    detail: Ransomware hit terminal operating system at PORT_X; berths closed.
+expect:
+  guardian_accepted: 1
+  guardian_rejected: 0
+  disruption_nodes: [PORT_X]
+  blocked_nodes: [PORT_X]
+  affected_shipments: [SHP-100, SHP-101]
+  plans_present: [SHP-100, SHP-101]
+  substitutions: {SHP-100: "015550001"}
+  all_options_verify: true
+  audit_chain_valid: true

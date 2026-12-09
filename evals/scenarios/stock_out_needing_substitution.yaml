@@ -1,0 +1,29 @@
+id: stock_out_needing_substitution
+name: Stock-out requiring substitution
+description: >
+  PORT_X is attacked while DEPOT_B is simultaneously blocked. The primary
+  014567890 stock is stranded (DEPOT_C holds only 6 of the needed 10), so the
+  alternate NIIN 015550001 is selected.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: cyberattack
+    node: PORT_X
+    severity: 0.9
+    detail: Terminal ransomware at PORT_X.
+  - id: E2
+    source: cisa_feed
+    type: route_block
+    node: DEPOT_B
+    severity: 0.9
+    detail: Depot access road cut; DEPOT_B unavailable.
+expect:
+  guardian_accepted: 2
+  disruption_nodes: [DEPOT_B, PORT_X]
+  blocked_nodes: [DEPOT_B, PORT_X]
+  affected_shipments: [SHP-100, SHP-101]
+  plans_present: [SHP-100, SHP-101]
+  substitutions: {SHP-100: "015550001"}
+  all_options_verify: true
+  audit_actions_include: [substitute_selected]
+  audit_chain_valid: true

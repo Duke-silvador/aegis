@@ -1,0 +1,22 @@
+id: destination_threat
+name: Destination threat (FOB_NORTH)
+description: >
+  The destination itself is threatened. With FOB_NORTH blocked no route can end
+  there, so no plan may be returned for any affected shipment.
+events:
+  - id: E1
+    source: cisa_feed
+    type: attack
+    node: FOB_NORTH
+    severity: 0.95
+    detail: FOB_NORTH under attack; arrival operations suspended.
+expect:
+  guardian_accepted: 1
+  disruption_nodes: [FOB_NORTH]
+  blocked_nodes: [FOB_NORTH]
+  affected_shipments: [SHP-100, SHP-101, SHP-102]
+  plans_present: []
+  plans_absent: [SHP-100, SHP-101, SHP-102]
+  substitutions: {}
+  all_options_verify: true
+  audit_chain_valid: true

@@ -1,0 +1,21 @@
+id: weather_delay_no_block
+name: Weather delay below block threshold
+description: >
+  A moderate swell at PORT_Y is a real disruption (>=0.3) but remains below the
+  0.7 block threshold, so nothing is removed from the graph and no shipment is
+  affected.
+events:
+  - id: E1
+    source: weather_api
+    type: weather
+    node: PORT_Y
+    severity: 0.4
+    detail: Moderate swell; delays expected but port remains open.
+expect:
+  guardian_accepted: 1
+  disruption_nodes: [PORT_Y]
+  blocked_nodes: []
+  affected_shipments: []
+  plans_present: []
+  all_options_verify: true
+  audit_chain_valid: true

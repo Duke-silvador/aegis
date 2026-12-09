@@ -1,0 +1,21 @@
+id: strait_closure
+name: Strait closure (PORT_Y)
+description: >
+  A strait closure blocks PORT_Y. The SHP-102 lot reroutes through AIR_2; the
+  restricted PORT_Y->PORT_Z and PORT_Z->FOB_NORTH arcs must never be used.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: route_block
+    node: PORT_Y
+    severity: 0.8
+    detail: Strait closed to all sea traffic; PORT_Y throughput zero.
+expect:
+  guardian_accepted: 1
+  disruption_nodes: [PORT_Y]
+  blocked_nodes: [PORT_Y]
+  affected_shipments: [SHP-102]
+  plans_present: [SHP-102]
+  substitutions: {}
+  all_options_verify: true
+  audit_chain_valid: true

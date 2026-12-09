@@ -1,0 +1,28 @@
+id: two_simultaneous_attacks
+name: Two simultaneous attacks (PORT_X + AIR_2)
+description: >
+  PORT_X and AIR_2 are hit at once. The primary 014567890 lot loses both its
+  sea port and its heavy-air option, forcing substitution; SHP-101 routes by sea
+  via PORT_Y.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: cyberattack
+    node: PORT_X
+    severity: 0.9
+    detail: Terminal ransomware at PORT_X.
+  - id: E2
+    source: cisa_feed
+    type: cyberattack
+    node: AIR_2
+    severity: 0.9
+    detail: Airbase systems compromised; AIR_2 departures halted.
+expect:
+  guardian_accepted: 2
+  disruption_nodes: [AIR_2, PORT_X]
+  blocked_nodes: [AIR_2, PORT_X]
+  affected_shipments: [SHP-100, SHP-101]
+  plans_present: [SHP-100, SHP-101]
+  substitutions: {SHP-100: "015550001"}
+  all_options_verify: true
+  audit_chain_valid: true

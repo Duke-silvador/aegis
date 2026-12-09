@@ -1,0 +1,30 @@
+id: restricted_route_avoidance
+name: Restricted route avoidance (PORT_X + PORT_Y)
+description: >
+  Both sea ports are blocked. The optimizer may only use allowed arcs; the
+  restricted PORT_Y->PORT_Z and PORT_Z->FOB_NORTH legs stay excluded, so the
+  heaviest primary lot is left with no feasible option while lighter lots move
+  by air.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: route_block
+    node: PORT_X
+    severity: 0.9
+    detail: PORT_X closed.
+  - id: E2
+    source: port_authority_feed
+    type: route_block
+    node: PORT_Y
+    severity: 0.9
+    detail: PORT_Y closed.
+expect:
+  guardian_accepted: 2
+  disruption_nodes: [PORT_X, PORT_Y]
+  blocked_nodes: [PORT_X, PORT_Y]
+  affected_shipments: [SHP-100, SHP-101, SHP-102]
+  plans_present: [SHP-101, SHP-102]
+  plans_absent: [SHP-100]
+  substitutions: {}
+  all_options_verify: true
+  audit_chain_valid: true

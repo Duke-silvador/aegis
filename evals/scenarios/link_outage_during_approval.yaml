@@ -1,0 +1,34 @@
+id: link_outage_during_approval
+name: Link outage during approval
+description: >
+  A route closure is exploited while a link outage is reported elsewhere. The
+  decision still completes through the two-person gate, and the audit chain stays
+  intact through the outage.
+events:
+  - id: E1
+    source: port_authority_feed
+    type: route_block
+    node: PORT_Y
+    severity: 0.8
+    detail: PORT_Y closed; sea traffic rerouted.
+  - id: E2
+    source: cisa_feed
+    type: link_outage
+    node: PORT_Z
+    severity: 0.5
+    detail: Intermittent link loss reported near PORT_Z.
+expect:
+  guardian_accepted: 2
+  disruption_nodes: [PORT_Y, PORT_Z]
+  blocked_nodes: [PORT_Y]
+  affected_shipments: [SHP-102]
+  plans_present: [SHP-102]
+  approvals:
+    - shipment: SHP-102
+      option_index: 0
+      actors: [alice, bob]
+  approved_shipments: [SHP-102]
+  rejected_shipments: []
+  all_options_verify: true
+  audit_actions_include: [APPROVAL_PENDING, APPROVED]
+  audit_chain_valid: true
