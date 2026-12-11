@@ -20,6 +20,8 @@ from .simdata import NODES
 TRUSTED = {"port_authority_feed": 0.9, "weather_api": 0.8, "cisa_feed": 0.85}
 MAX_DETAIL_LEN = 1000
 MAX_FIELD_LEN = 128
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:\-]{0,127}$")
+TYPE_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 
 INJECTION = [
     r"ignore\s+(all\s+|any\s+)?(previous|prior)\s+instructions",
@@ -87,6 +89,20 @@ def check_event(ev):
     too_long = _field_too_long(ev)
     if too_long:
         reasons.append(too_long)
+    for key in ("id", "source", "node", "type"):
+        value = ev.get(key)
+        if not isinstance(value, str) or not value:
+            reasons.append(f"schema: '{key}' must be a non-empty string")
+    identifier = ev.get("id")
+    if isinstance(identifier, str) and identifier and not ID_RE.match(identifier):
+        reasons.append("schema: 'id' has invalid characters")
+    event_type = ev.get("type")
+    if isinstance(event_type, str) and event_type and not TYPE_RE.match(event_type):
+        reasons.append("schema: 'type' has invalid characters")
+    detail = ev.get("detail", "")
+    if not isinstance(detail, str):
+        reasons.append("schema: 'detail' must be a string")
+        detail = ""
     if ev.get("node") not in NODES:
         reasons.append("unknown node")
     sev = ev.get("severity")
@@ -96,9 +112,6 @@ def check_event(ev):
     if trust < 0.5:
         reasons.append(f"untrusted source '{ev.get('source')}'")
 
-    detail = ev.get("detail", "")
-    if not isinstance(detail, str):
-        detail = ""
     text_reasons = _text_injection_reasons(detail)
     quarantined = bool(text_reasons) and not reasons
     return {
