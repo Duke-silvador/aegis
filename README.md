@@ -225,7 +225,12 @@ main.py                 # CLI demo
 - **Not for real decisions.** Outputs are illustrative only.
 
 ## Screenshots
-The dashboard includes an offline route map (inline SVG; no external tiles). Automated capture is pending because the Playwright/Chromium install was cancelled after exceeding the time box; see **BLOCKERS.md** for the exact manual capture steps. When captured, images go in `docs/images/dashboard.png` and `docs/images/map.png`.
+
+Captured headlessly from the running dashboard with the installed Microsoft Edge (dev auth, synthetic data only).
+
+![Dashboard](docs/images/dashboard.png)
+
+![Route map](docs/images/map.png)
 
 ## License
 MIT (see `LICENSE`).

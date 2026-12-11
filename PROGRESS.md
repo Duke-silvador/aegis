@@ -257,3 +257,11 @@
 - New `scripts/verify_actions.py` (stdlib only, network required, deliberately not in the unit suite): reads every `uses:` in `.github/workflows/*.yml|*.yaml`, fetches `action.yml`/`action.yaml` at the pinned ref from raw.githubusercontent.com, lists nested `uses:`, and confirms each nested ref via `git ls-remote` (GitHub commit-API fallback for a pinned SHA that is not a ref tip). Prints tables and exits 1 on any unresolved ref. Local run: 10 top-level actions OK; 2 nested refs resolved (`setup-trivy@e6c2c5e3...` via api-commit, `actions/cache@0400d5f6...` via ls-remote) - exit 0.
 - `AGENTS.md`: added "Before changing workflows, run scripts/verify_actions.py."
 - Note: GitHub Actions still cannot be verified locally; this commit must be confirmed green on GitHub.
+
+## B10 - Dashboard and route-map screenshots
+- Files: `docs/images/dashboard.png` (new), `docs/images/map.png` (new), `README.md`, `BLOCKERS.md`, `PROGRESS.md`
+- Tests: 220 passed, 0 skipped (unchanged; capture tooling is not part of the suite)
+- Capture: started `AEGIS_DEV_AUTH=1 .venv\Scripts\python -m uvicorn api.main:app` (port 8010 because Docker Desktop's backend already holds 127.0.0.1:8000 and returns 404), obtained a dev token via `POST /api/dev/token` (role `approver`), injected it through `localStorage['aegis-token']` (the key the page already reads), and captured with Playwright `chromium.launch(channel="msedge")` using the installed Edge - no browser download, no `playwright install`. `playwright` + `pillow` were installed in the venv only and are deliberately NOT added to any requirements file.
+- Verified in the live DOM before shooting: `AEGIS-LOG` present, 1 map SVG with 9 node circles, 3 disruption rows, 2 plan options; the bearer-token input was cleared and hidden and the token string was asserted absent from page text (no secret in the image). No `C:\Users` paths appear in page content.
+- Outputs (Pillow re-save strips metadata, width <= 1600 px): `dashboard.png` 1440x1765 px 155.1 KB; `map.png` 1248x861 px 70.5 KB; both pass the non-blank check (stddev 35.5). Server stopped afterward.
+- README **Screenshots** now embeds both images; the resolved screenshot item is removed from `BLOCKERS.md`.
