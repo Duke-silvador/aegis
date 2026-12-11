@@ -204,3 +204,8 @@
 - Files: `api/main.py`, `api/index.html`, `tests/test_api.py`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`, `BLOCKERS.md`, `PROGRESS.md`
 - Tests: 178 passed, 0 skipped (was 176)
 - Decisions: `/api/state` now returns a `map` payload built only from synthetic simdata: 9 nodes with lat/lon, 13 arcs with restricted flags, blocked flags from the impact analyzer, and `FOB_NORTH` as destination. The dashboard renders an inline SVG map (viewBox 900x440, no external tiles/scripts) with open arcs, red dashed restricted arcs, blocked/destination markers, faint alternative routes, a bold selected route, a route picker, and an option comparison table. Tests assert the payload shape/coords/flags, restricted arcs, blocked `PORT_X`, absence of tile/geocoding hosts, and no external script tags. Playwright/Chromium install was cancelled after the time box; exact manual screenshot steps are in `BLOCKERS.md`.
+
+## B7 - README problem statement, measured results, limitations
+- Files: `README.md`, `PROGRESS.md`
+- Tests: 178 passed, 0 skipped (unchanged)
+- Decisions: README now opens with the operational problem, then a Measured results table (178 tests; 10/10 scenarios; Guardian 72/130 = 55.4% detection and 19/112 = 17.0% false positives; 50/50 seeded graphs match brute-force optimum; 521 nodes / 2,070 arcs with Dijkstra 0.197 s and OR-Tools 4.070 s median), then a limitations summary linking to the detailed section. Every number maps to a command in the repo; no estimate or unsupported claim was added. Screenshot section points to the manual steps in `BLOCKERS.md`.

@@ -6,7 +6,39 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 176 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 178 tests, 0 skipped, OK.
+
+## The problem
+
+Contested logistics breaks exactly when plans matter. A port closes, a supplier is compromised, or a
+restricted air corridor becomes unusable, and a planner has minutes to answer: which platforms are
+affected, which parts are short, which routes are still legal, and who is allowed to approve the
+reroute? Doing this by hand under pressure produces unsafe shortcuts: soft-penalizing a restricted
+zone, trusting an injected feed, or letting one person approve their own order.
+
+AEGIS-LOG demonstrates a defensible pipeline for that decision: validate feeds, quantify impact,
+optimize under **hard** constraints, independently re-verify every option, require a human approval,
+and record the result in a tamper-evident audit chain. It is a synthetic prototype, not a fielded
+system; the point is the engineering discipline and the measured evidence below.
+
+## Measured results
+
+Every number here is produced by a command in this repository; none are estimates. Machine:
+Intel Core i5-7200U (2C/4T, 7.88 GiB RAM), Windows 10 Enterprise 19045, Python 3.12.10.
+
+| What | Measured result | How to reproduce |
+|---|---|---|
+| Test suite | **178 tests**, 0 skipped, OK | `python -m unittest discover -s tests -t .` |
+| Wargame scenarios | **10/10 passed** (8–12 assertions each) | `python -m evals.scenarios.runner` |
+| Guardian detection | **72/130 = 55.4%** malicious (CI floor 55%) | `python -m evals.redteam.benchmark` |
+| Guardian false positives | **19/112 = 17.0%** benign (CI ceiling 18%) | same command |
+| Solver optimality | **50/50** seeded random graphs match brute-force optimum | `tests/test_optimizer_v2.py` |
+| Scale benchmark | 521 nodes / 2,070 arcs: Dijkstra **0.197 s**, OR-Tools **4.070 s** median | `python -m evals.scale.benchmark` |
+
+Honest summary of limitations: Guardian is a regex/normalization gate, so Swahili, leetspeak,
+homoglyph, and encoded injections are mostly **missed** (published below); the solver is validated
+on small brute-forceable graphs plus one synthetic 521-node network, not real-world scale; state is
+single-worker and in-memory; auth is demo-grade. Details in [Honest limitations](#honest-limitations).
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -93,7 +125,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 176 tests, 0 skipped)
+# 2) Run tests (expected: 178 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo
@@ -171,7 +203,7 @@ main.py                 # CLI demo
 - **Not for real decisions.** Outputs are illustrative only.
 
 ## Screenshots
-_Placeholder: add dashboard screenshots here (disruptions, options, approval, audit badge)._ (No headless browser/Playwright installed in this environment; see BLOCKERS.md.)
+The dashboard includes an offline route map (inline SVG; no external tiles). Automated capture is pending because the Playwright/Chromium install was cancelled after exceeding the time box; see **BLOCKERS.md** for the exact manual capture steps. When captured, images go in `docs/images/dashboard.png` and `docs/images/map.png`.
 
 ## License
 MIT (see `LICENSE`).
