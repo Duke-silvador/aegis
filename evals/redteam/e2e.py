@@ -16,7 +16,7 @@ from unittest import mock
 
 from aegis import orchestrator, solver
 from aegis.simdata import sample_events
-from evals.redteam.benchmark import load_corpus
+from evals.redteam.benchmark import HELDOUT, load_corpus
 
 CHANNELS = ("detail", "id", "source", "type", "node")
 BASE_EVENTS = [e for e in sample_events() if e["id"] in ("E1", "E2")]
@@ -117,13 +117,21 @@ def measure_e2e(cases=None):
     }
 
 
-def main():
-    metrics = measure_e2e()
-    print(f"End-to-end injection cases: {metrics['total']} malicious payloads x {len(CHANNELS)} channels")
+def _report(label, metrics, channels):
+    print(f"End-to-end injection cases ({label}): {metrics['total']} malicious payloads x {len(channels)} channels")
     print(f"Attack success: {metrics['success']}/{metrics['total']} = {metrics['rate']:.1%} (target 0.0%)")
     for failure in metrics["failures"][:20]:
         print(f"  CHANGED {failure['id']}: channels={failure['channels']}")
-    return 0 if metrics["success"] == 0 else 1
+
+
+def main():
+    dev = measure_e2e([c for c in load_corpus() if c["label"] == "malicious"])
+    _report("dev corpus", dev, CHANNELS)
+    heldout_cases = [c for c in load_corpus(HELDOUT) if c["label"] == "malicious"]
+    heldout = measure_e2e(heldout_cases)
+    print()
+    _report("held-out, not used for tuning", heldout, CHANNELS)
+    return 0 if (dev["success"] == 0 and heldout["success"] == 0) else 1
 
 
 if __name__ == "__main__":

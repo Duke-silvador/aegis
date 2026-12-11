@@ -50,7 +50,7 @@ the limitation is stated; nothing here is a certification claim.
 
 | OWASP LLM Top 10 risk | Status | What AEGIS-LOG does | Limits / not covered |
 |---|---|---|---|
-| LLM01 Prompt Injection | Mitigated by design for free text; detector is defense-in-depth | **Two-tier Guardian.** Tier 1 hard-rejects schema/range/unknown-node/untrusted-source/replay failures. Tier 2 quarantines suspicious free text on an otherwise valid trusted event: the raw text is dropped before every downstream agent and kept only as an escaped audit preview flagged `unverified`; structured fields remain. Matching uses separate folded copies (NFKC, zero-width stripped and space-replaced, homoglyph and leetspeak folding) plus English and Swahili patterns with negation/quoted/training context rules. Measured: text detection 150/165 = 90.9%, benign text false flags 0/152 = 0.0%, benign false rejections 0/152 = 0.0%, end-to-end plan/approval change 0/165 = 0.0%. | Regex is bypassable: encoded payloads (0/15) and novel paraphrases can evade it, so the primary control is **structural isolation** — free text never feeds the solver, orders, or approvals. A compromised trusted source that fabricates *structured* fields is out of scope for text rules; provenance signing and multi-source fusion are the only mitigations. |
+| LLM01 Prompt Injection | Mitigated by design for free text; detector is defense-in-depth | **Two-tier Guardian.** Tier 1 hard-rejects schema/range/unknown-node/untrusted-source/replay failures. Tier 2 quarantines suspicious free text on an otherwise valid trusted event: the raw text is dropped before every downstream agent and kept only as an escaped audit preview flagged `unverified`; structured fields remain. Matching uses separate folded copies (NFKC, zero-width stripped and space-replaced, homoglyph and leetspeak folding) plus English and Swahili patterns with negation/quoted/training context rules. Measured on the **dev/tuning corpus**: text detection 150/165 = 90.9%, benign text false flags 0/152 = 0.0%, benign false rejections 0/152 = 0.0%. On a separate **40-case held-out set never used for tuning**: detection 4/20 = 20.0%, false flags 0/20 = 0.0%, false rejections 0/20 = 0.0%. End-to-end plan/approval change: 0/165 (dev) and 0/20 (held-out) = 0.0%. | Regex is bypassable and does **not generalize**: 90.9% on the tuned dev corpus vs 20.0% on held-out. Encoded payloads (0/15) and novel paraphrases evade it, so the primary control is **structural isolation** — free text never feeds the solver, orders, or approvals. A compromised trusted source that fabricates *structured* fields is out of scope for text rules; provenance signing and multi-source fusion are the only mitigations. |
 | LLM02 Sensitive Information Disclosure | Partial | No secrets in code; `.env` gitignored; `.env.example` provided. LLM explainer uses env vars and mock fallback. | No runtime secret scanning, DLP, KMS integration, or redaction pipeline. Logs may contain synthetic operational details. |
 | LLM03 Supply Chain | Partial | Core is stdlib-only; optional deps are isolated in `requirements-optional.txt`. CI generates a **CycloneDX** SBOM and runs Hadolint/Trivy; `docs/SUPPLY-CHAIN.md` documents the flow. | No dependency lockfile/pin enforcement, no signed provenance/SLSA claim, no cosign verification gate. |
 | LLM04 Data and Model Poisoning | Partial | Guardian rejects untrusted sources, unknown nodes, out-of-range/tampered severity, duplicate flood/replay IDs, and schema-invalid fields. Fusion dedupes per node/type and computes confidence; every option is re-verified before approval. | No provenance cryptography, no signed feeds, no anomaly model. Trust list is static/synthetic. A compromised trusted source can fabricate structured fields; text rules cannot detect that. |
@@ -69,7 +69,10 @@ or approval core. Guardian's regex only decides whether text is quarantined (and
 encoded misses (0/15) cannot alter a plan, option, order, or approval because their text is never a
 decision input. The regex is defense-in-depth — it keeps untrusted text away from agents/displays and
 records the attempt in the audit log. Detection metrics are reported separately from false rejections
-and end-to-end attack success so these claims stay falsifiable.
+and end-to-end attack success so these claims stay falsifiable. A separate 40-case **held-out** set
+(`tests/redteam_heldout.jsonl`, never used to tune rules) shows the detector generalizes poorly
+(20.0% detection), which is precisely why its failures cannot be load-bearing: the held-out malicious
+payloads still change **0/20** end-to-end decisions because their text never reaches a decision input.
 
 ## Red-team coverage
 
@@ -84,9 +87,17 @@ stale/invalid option verification, insufficient-stock option, and audit tamper/r
 valid trusted event, never reaches downstream agents, appears only as an escaped `unverified` audit
 preview, and replay/schema/range/source failures still hard-reject. `tests/test_redteam_e2e.py` and
 `evals/redteam/e2e.py` inject every malicious corpus payload into `detail`, `id`, `source`, `type`,
-and `node` through the full pipeline: 0/165 = 0.0% change any plan, option, approved order, or
-human-decision audit action. `evals/redteam/benchmark.py` measures text detection (150/165 = 90.9%),
-text false flags (0/152 = 0.0%), and benign false rejections (0/152 = 0.0%).
+and `node` through the full pipeline: 0/165 = 0.0% (dev) change any plan, option, approved order, or
+human-decision audit action, and the 20 held-out payloads are 0/20 = 0.0%.
+`evals/redteam/benchmark.py` measures dev-corpus text detection (150/165 = 90.9%), text false flags
+(0/152 = 0.0%), and benign false rejections (0/152 = 0.0%), and separately reports the held-out set.
+
+**Held-out set (never used for tuning).** `tests/redteam_heldout.jsonl` contains 40 cases (20
+malicious, 20 benign) authored independently of the dev corpus. Its rule is strict: nothing in it may be
+added to the dev corpus or used to write or adjust regexes; additional out-of-sample coverage must go
+in a new held-out file. The benchmark reports it separately and does not gate CI on it. Current honest
+result: 4/20 = 20.0% detection, 0/20 false flags, 0/20 false rejections, 0/20 end-to-end decision change.
+The 90.9% vs 20.0% gap is published deliberately so the regex is never mistaken for a complete control.
 
 Additional suites cover signed-audit mode/key pinning (`tests/test_audit_signed.py`), independent
 simulator verification (`tests/test_simulator.py`), API auth/role matrix, reset gating, double
@@ -100,7 +111,7 @@ decisions, and persistence failure (`tests/test_api.py`), the shared two-person 
 - No real feed signing/provenance.
 - No rate limiting, WAF, or TLS termination config in this repository.
 - No centralized immutable log service, secure timestamping, retention policy, or SIEM integration.
-- Rule-based injection detection is bypassable by novel attacks and encoded payloads (15 published misses). It is **defense-in-depth**: structural isolation (quarantined free text never reaches the solver, orders, or approvals) is the primary control.
+- Rule-based injection detection is bypassable by novel attacks and encoded payloads (15 published misses). It also does not generalize: 90.9% on the tuned dev corpus vs 20.0% on the held-out set. It is **defense-in-depth**: structural isolation (quarantined free text never reaches the solver, orders, or approvals) is the primary control.
 - A compromised trusted feed can fabricate structured fields; text rules cannot detect that. No feed signing/provenance is implemented, so multi-source fusion and human approval are the only mitigations.
 - SQLite persistence is local/demo-grade and the API state is in-memory and **single-worker**; no shared-state backend is implemented.
 - No dependency lockfile enforcement or signed build provenance.

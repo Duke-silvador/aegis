@@ -1,8 +1,11 @@
 """Guardian red-team benchmark.
 
-Reads ``tests/redteam_corpus.jsonl`` (malicious + benign labeled events), runs
-each through ``aegis.guardian.check_event``, and reports detection rate and
-false-positive rate. Fails (non-zero exit) when a recorded threshold regresses.
+Reads ``tests/redteam_corpus.jsonl`` (the tuning/dev corpus) plus
+``tests/redteam_heldout.jsonl`` (a separately authored set that is never used
+to tune rules or gate CI). Runs each case through ``aegis.guardian.check_event``
+and reports detection and false-positive rates for both, labelled separately.
+Fails (non-zero exit) only when a recorded *dev* threshold regresses; the
+held-out numbers are reported for honesty, not tuned against.
 
 Run: ``python -m evals.redteam.benchmark``
 """
@@ -17,6 +20,7 @@ from aegis.guardian import check_event
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "tests" / "redteam_corpus.jsonl"
+HELDOUT = ROOT / "tests" / "redteam_heldout.jsonl"
 THRESHOLDS = Path(__file__).resolve().parent / "thresholds.json"
 
 
@@ -170,6 +174,24 @@ def _print_report(metrics, thresholds):
         print(f"  {case['id']}: {case['text']!r} reasons={case['hard_reasons']}")
 
 
+def _print_heldout(metrics):
+    """Held-out set: reported, never used to tune rules or gate CI.
+
+    The held-out file is authored separately and must not feed back into the
+    dev corpus or the regexes. Its numbers are expected to be much lower than
+    the dev corpus; that gap is the point.
+    """
+    print()
+    print(f"Held-out (not used for tuning): {metrics['total']} cases "
+          f"({metrics['malicious_total']} malicious, {metrics['benign_total']} benign)")
+    print(f"Held-out detection:        {metrics['detected']}/{metrics['malicious_total']} "
+          f"= {metrics['detection_rate']:.1%}")
+    print(f"Held-out false-flag rate:  {metrics['false_positives']}/{metrics['benign_total']} "
+          f"= {metrics['false_positive_rate']:.1%}")
+    print(f"Held-out false-REJECTION:  {metrics['false_rejections']}/{metrics['benign_total']} "
+          f"= {metrics['false_rejection_rate']:.1%}")
+
+
 def main(argv=None):
     try:  # Windows consoles default to cp1252; homoglyph samples are Unicode.
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -180,6 +202,11 @@ def main(argv=None):
     metrics = evaluate(load_corpus(corpus))
     thresholds = load_thresholds()
     _print_report(metrics, thresholds)
+    if HELDOUT.is_file():
+        _print_heldout(evaluate(load_corpus(HELDOUT)))
+    else:
+        print()
+        print(f"Held-out (not used for tuning): file not found at {HELDOUT}")
     failures = check_thresholds(metrics, thresholds)
     print()
     if failures:

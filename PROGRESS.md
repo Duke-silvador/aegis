@@ -242,3 +242,10 @@
 - Dockerfile: hadolint reported DL3013 (unpinned pip) and DL3025 (shell-form `HEALTHCHECK CMD`). Pinned `pip==24.3.1` and converted the healthcheck to JSON exec form. `docker run --rm -i hadolint/hadolint < Dockerfile` now exits 0; `docker build -t aegis-log:ci .` succeeds.
 - AGENTS.md: added the done rule - DONE means GitHub Actions is green on the pushed commit; never write action versions from memory; ask the user to confirm Actions.
 - Note: GitHub Actions cannot be verified locally; this commit must be confirmed green on GitHub.
+
+## B9-2 - Held-out Guardian evaluation (not used for tuning)
+- Files: `tests/redteam_heldout.jsonl` (new; 20 malicious + 20 benign, kept separate), `evals/redteam/benchmark.py`, `evals/redteam/e2e.py`, `tests/test_redteam_benchmark.py`, `tests/test_redteam_e2e.py`, `README.md`, `docs/SECURITY.md`, `PROGRESS.md`
+- Tests: 220 passed, 0 skipped (was 213; +5 held-out benchmark tests, +2 held-out e2e tests)
+- Measured (dev/tuning corpus, unchanged): text detection 150/165 = 90.9%, text false flags 0/152 = 0.0%, benign false rejections 0/152 = 0.0%.
+- Measured (held-out, never used to tune): text detection 4/20 = 20.0%, text false flags 0/20 = 0.0%, benign false rejections 0/20 = 0.0%. End-to-end: dev 0/165 = 0.0%, held-out 0/20 = 0.0%.
+- Rule: nothing in `tests/redteam_heldout.jsonl` may be added to the dev corpus or used to write/adjust regexes; extra out-of-sample coverage must go in a new held-out file. Tests assert held-out ids and texts are disjoint from the dev corpus and record the 4/20 baseline (do not tune to it). The benchmark prints the held-out block labelled "not used for tuning" and CI gates only the dev thresholds. README relabels the existing numbers as "dev corpus", adds a held-out subsection, and keeps e2e as the headline security metric; `docs/SECURITY.md` reports both and explains the 90.9% vs 20.0% gap.

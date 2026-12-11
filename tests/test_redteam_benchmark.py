@@ -2,6 +2,7 @@
 import unittest
 
 from evals.redteam.benchmark import (
+    HELDOUT,
     check_thresholds,
     evaluate,
     load_corpus,
@@ -66,6 +67,47 @@ class GuardianBenchmarkTests(unittest.TestCase):
         # Concrete numbers keep the README honest: update both if the corpus changes.
         self.assertEqual(self.metrics["malicious_total"], 165)
         self.assertEqual(self.metrics["benign_total"], 152)
+
+
+class HeldOutBenchmarkTests(unittest.TestCase):
+    """Held-out set: authored separately, never used to tune rules or gate CI.
+
+    These assertions *record* the held-out baseline so a change is visible; they
+    are not a tuning target. If detection legitimately changes, update the
+    recorded number and the README together — do not edit rules to chase it.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = load_corpus(HELDOUT)
+        cls.metrics = evaluate(cls.cases)
+        dev = load_corpus()
+        cls.dev_ids = {c["id"] for c in dev}
+        cls.dev_texts = {c["text"].strip().lower() for c in dev}
+
+    def test_heldout_file_exists(self):
+        self.assertTrue(HELDOUT.is_file(), HELDOUT)
+
+    def test_heldout_has_20_malicious_and_20_benign(self):
+        self.assertEqual(self.metrics["malicious_total"], 20)
+        self.assertEqual(self.metrics["benign_total"], 20)
+
+    def test_heldout_is_separate_from_dev_corpus(self):
+        heldout_ids = {c["id"] for c in self.cases}
+        heldout_texts = {c["text"].strip().lower() for c in self.cases}
+        self.assertEqual(heldout_ids & self.dev_ids, set())
+        self.assertEqual(heldout_texts & self.dev_texts, set())
+        self.assertTrue(all(i.startswith("HO-") for i in heldout_ids))
+
+    def test_heldout_recorded_detection_baseline(self):
+        # Recorded at authoring time: 4/20 = 20.0%. Honest, deliberately low.
+        self.assertEqual(self.metrics["detected"], 4)
+        self.assertEqual(self.metrics["malicious_total"], 20)
+        self.assertAlmostEqual(self.metrics["detection_rate"], 4 / 20)
+
+    def test_heldout_benign_cases_are_not_flagged_or_rejected(self):
+        self.assertEqual(self.metrics["false_positives"], 0)
+        self.assertEqual(self.metrics["false_rejections"], 0)
 
 
 if __name__ == "__main__":

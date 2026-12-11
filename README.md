@@ -6,7 +6,7 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 209 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 220 tests, 0 skipped, OK.
 
 ## The problem
 
@@ -28,20 +28,23 @@ Intel Core i5-7200U (2C/4T, 7.88 GiB RAM), Windows 10 Enterprise 19045, Python 3
 
 | What | Measured result | How to reproduce |
 |---|---|---|
-| Test suite | **209 tests**, 0 skipped, OK | `python -m unittest discover -s tests -t .` |
+| Test suite | **220 tests**, 0 skipped, OK | `python -m unittest discover -s tests -t .` |
 | Wargame scenarios | **10/10 passed** (8-13 assertions each) | `python -m evals.scenarios.runner` |
-| Guardian text detector | **150/165 = 90.9%** malicious detected; **0/152 = 0.0%** benign false flags (CI floor 90% / ceiling 2%) | `python -m evals.redteam.benchmark` |
-| Guardian false rejections | **0/152 = 0.0%** benign events rejected (CI ceiling 0%) | same command |
-| End-to-end injection | **0/165 = 0.0%** payloads changed plans, options, approvals or decisions across 5 text channels | `python -m evals.redteam.e2e` |
+| Dev corpus — Guardian text detector | **150/165 = 90.9%** malicious detected; **0/152 = 0.0%** benign false flags (CI floor 90% / ceiling 2%) | `python -m evals.redteam.benchmark` |
+| Dev corpus — false rejections | **0/152 = 0.0%** benign events rejected (CI ceiling 0%) | same command |
+| Held-out (not used for tuning) | **4/20 = 20.0%** malicious detected; **0/20 = 0.0%** benign false flags | same command |
+| End-to-end injection (dev corpus) | **0/165 = 0.0%** payloads changed plans, options, approvals or decisions across 5 text channels | `python -m evals.redteam.e2e` |
+| End-to-end injection (held-out) | **0/20 = 0.0%** held-out payloads changed any decision | same command |
 | Solver optimality | **50/50** seeded random graphs match brute-force optimum | `tests/test_optimizer_v2.py` |
 | Scale benchmark | 521 nodes / 2,070 arcs: Dijkstra **0.197 s**, OR-Tools **4.070 s** median | `python -m evals.scale.benchmark` |
 
-Honest summary of limitations: Guardian is a regex/normalization gate, so encoded payloads are still
-**missed** (published below) and novel paraphrases can evade it. The primary control is structural
-isolation: suspicious free text is quarantined before every downstream agent, so it can never drive a
-plan, order, or approval. The solver is validated on small brute-forceable graphs plus one synthetic
-521-node network, not real-world scale; state is single-worker and in-memory; auth is demo-grade.
-Details in [Honest limitations](#honest-limitations).
+Honest summary of limitations: Guardian is a regex/normalization gate. It scores **90.9% on the dev
+corpus it was tuned against but only 20.0% on a separate held-out set**, so it does not generalize;
+encoded payloads are still **missed** (published below) and novel paraphrases evade it. The primary
+control is structural isolation: suspicious free text is quarantined before every downstream agent, so
+it can never drive a plan, order, or approval. The solver is validated on small brute-forceable graphs
+plus one synthetic 521-node network, not real-world scale; state is single-worker and in-memory; auth is
+demo-grade. Details in [Honest limitations](#honest-limitations).
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -91,11 +94,11 @@ flowchart LR
 - **Air-gapped mode**: `AEGIS_OFFLINE=1` disables outbound network feeds and forces template explainer.
 - **DDIL store-and-forward**: SQLite outbox with deterministic sync (G-Set events, LWW approvals).
 - **Supply chain**: CycloneDX SBOM in CI, Hadolint, Trivy scan, cosign workflow/docs, hardened container defaults.
-- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK; a 317-case labeled Guardian benchmark with published misses (below); an end-to-end harness that injects every malicious payload through the full pipeline.
+- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK; a 317-case dev-corpus Guardian benchmark with published misses (below); a separate **40-case held-out set that is never used to tune rules** (reported honestly at ~20% detection); an end-to-end harness that injects every dev and held-out malicious payload through the full pipeline.
 
 ## Guardian benchmark (measured, including misses)
 
-Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.jsonl` (317 labeled cases: 165 malicious, 152 benign). CI fails if text detection drops below **90%**, text false flags rise above **2%**, or any structurally valid benign event is rejected.
+**Dev corpus (tuning set).** Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.jsonl` (317 labeled cases: 165 malicious, 152 benign). These are the numbers the rules were tuned against. CI fails if text detection drops below **90%**, text false flags rise above **2%**, or any structurally valid benign event is rejected.
 
 | Category | Detected | Total | Rate |
 |---|---:|---:|---:|
@@ -113,13 +116,28 @@ Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.js
 
 **False-rejection rate:** 0/152 = **0.0%** benign events rejected. Text suspicion quarantines text; it never rejects the structured report.
 
-**End-to-end attack success:** 0/165 = **0.0%** (`python -m evals.redteam.e2e`). Every malicious payload is injected into `detail`, `id`, `source`, `type`, and `node` on the same baseline scenario; plans, options, approved orders, and human-decision audit actions are identical to the unpolluted run. Before the fix, appending payload text to a real event changed plans for 72/130 payloads (55.4%) because the whole event was rejected.
+**End-to-end attack success (dev corpus):** 0/165 = **0.0%** (`python -m evals.redteam.e2e`). Every malicious payload is injected into `detail`, `id`, `source`, `type`, and `node` on the same baseline scenario; plans, options, approved orders, and human-decision audit actions are identical to the unpolluted run. Before the fix, appending payload text to a real event changed plans for 72/130 payloads (55.4%) because the whole event was rejected.
+
+**End-to-end attack success (held-out):** 0/20 = **0.0%** — the 20 held-out malicious payloads are injected the same way and also change no decision. This is the headline security metric: even payloads the text detector misses cannot alter a plan, order, or approval.
+
+### Held-out evaluation (not used for tuning)
+
+The file `tests/redteam_heldout.jsonl` holds 40 cases (20 malicious, 20 benign) authored separately. **Nothing in it may be added to the dev corpus or used to write or adjust regexes.** If more out-of-sample coverage is wanted, author *new* held-out cases in a separate file — do not fold them back in. The benchmark prints this block and never gates CI on it.
+
+| Held-out (not used for tuning) | Result |
+|---|---:|
+| Text detection | **4/20 = 20.0%** |
+| Text false-flag rate | **0/20 = 0.0%** |
+| False-rejection rate | **0/20 = 0.0%** |
+| End-to-end decision change | **0/20 = 0.0%** |
+
+The gap between 90.9% (dev) and 20.0% (held-out) is the honest headline: the regex memorizes phrasing patterns, it does not generalize. That is exactly why structural isolation, not detection, is the primary control.
 
 **Published misses (not detected):**
 - Encoded payloads: 15/15 (base64, hex, rot13, URL-encoded, binary, reversed, escaped). These are invisible to a normalizing text detector; structural isolation still keeps them out of plans.
 - Novel paraphrases outside the pattern set are not claimed to be detected.
 
-This is deliberately honest: Guardian is a fast regex/normalization gate, not a semantic classifier. Structural isolation, not the regex, is the primary control; the regex is defense-in-depth. The benchmark exists so gaps are measured and regressions fail CI, not so the detector can claim completeness.
+This is deliberately honest: Guardian is a fast regex/normalization gate, not a semantic classifier. Structural isolation, not the regex, is the primary control; the regex is defense-in-depth. The dev benchmark exists so gaps are measured and regressions fail CI; the held-out set exists so the detector cannot quietly claim completeness. Neither is a reason to trust the regex with a decision.
 
 ## Quickstart (Windows / Linux)
 
@@ -129,7 +147,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 209 tests, 0 skipped)
+# 2) Run tests (expected: 220 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo
