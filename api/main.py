@@ -16,7 +16,7 @@ from aegis.audit import AuditLog
 from aegis.auth import decode_token, require_role, AuthError, dev_mode_enabled
 from aegis.orchestrator import run as run_pipeline
 from aegis.persistence import init_db, record_approval, record_audit_entries
-from aegis.simdata import sample_events
+from aegis.simdata import sample_events, NODES, NODE_COORDS, EDGES, DESTINATION
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("AEGIS_DB_PATH", "aegis.db")
@@ -126,6 +126,26 @@ def _serialize_option(o: dict[str, Any]) -> dict[str, Any]:
     return {k: o[k] for k in keep if k in o}
 
 
+def _map_payload(blocked_nodes) -> dict[str, Any]:
+    """Offline map data (synthetic coords + arcs). No external tiles or geocoding."""
+    blocked = set(blocked_nodes or [])
+    nodes = []
+    for name, kind in NODES.items():
+        coords = NODE_COORDS.get(name, {})
+        nodes.append({
+            "id": name,
+            "kind": kind,
+            "lat": coords.get("lat"),
+            "lon": coords.get("lon"),
+            "blocked": name in blocked,
+        })
+    edges = [
+        {"from": a, "to": b, "mode": mode, "restricted": bool(restricted)}
+        for a, b, mode, _h, _c, _r, restricted in EDGES
+    ]
+    return {"nodes": nodes, "edges": edges, "destination": DESTINATION}
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     html = (APP_DIR / "index.html").read_text(encoding="utf-8")
@@ -149,6 +169,7 @@ def get_state(authorization: str | None = Header(default=None)):
             {"event": e["data"].get("event"), "reasons": e["data"].get("reasons", []), "trust": e["data"].get("trust")}
             for e in s["guardian_rejected"]
         ],
+        "map": _map_payload(s["impact"].get("blocked_nodes", [])),
         "audit_valid": audit.verify(),
         "audit_count": len(audit.entries),
         "dev_auth_enabled": dev_mode_enabled(),

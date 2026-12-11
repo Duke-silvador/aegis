@@ -41,7 +41,7 @@ flowchart TD
 | `orchestrator.py` | Runs pipeline; human gate; no automatic order changes | DONE |
 | `explain.py` | Display-only briefing (mock default, optional Ollama/Anthropic) | DONE |
 | `feeds/open_meteo.py` | Optional live weather (no key), cache, offline fallback | DONE |
-| `api/main.py` | FastAPI dashboard API + SPA | DONE |
+| `api/main.py` | FastAPI dashboard API + SPA; authenticated `/api/state` includes offline map data (synthetic coords, restricted flags, blocked nodes) | DONE |
 
 ## Hard safety invariants
 - Restricted/blocked/capacity-infeasible edges are never selectable.

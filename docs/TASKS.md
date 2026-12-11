@@ -14,7 +14,7 @@ Rule: keep `python -m unittest discover -s tests -t .` green; add tests for new 
 | T6. Intel Fusion | DONE | `aegis/fusion.py`; dedupe per node/type, noisy-or confidence. |
 | T7. Robust optimization | DONE | `aegis/robust.py`; seeded Monte Carlo expected/P90/success; ranking. |
 | T8. Persistence | DONE | SQLite + versioned SQL migrations in `aegis/migrations/`; simdata seed. |
-| T2. Dashboard | DONE | FastAPI + plain HTML/JS SPA; approve/reject/audit endpoints; simulator re-verification before approval. |
+| T2. Dashboard | DONE | FastAPI + plain HTML/JS SPA; approve/reject/audit endpoints; simulator re-verification before approval; offline inline-SVG route map with restricted arcs, blocked nodes, and option comparison (no external tiles; data only from authenticated `/api/state`). |
 | T10. Red-team suite + SECURITY | DONE | 25+ cases in `tests/test_redteam.py`; guardian hardened; `docs/SECURITY.md`. |
 | 11. Live weather feed | DONE (optional) | Open-Meteo (no key), cache, offline fallback; mocked HTTP tests. |
 | T9. LLM explainer | DONE | Deterministic template default; optional Ollama/Anthropic; display-only. |

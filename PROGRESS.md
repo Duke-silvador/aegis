@@ -199,3 +199,8 @@
 - Files: `evals/scale/graph.py`, `evals/scale/benchmark.py`, `tests/test_scale_graph.py`, `docs/BENCHMARKS.md`, `README.md`, `PROGRESS.md`
 - Tests: 176 passed, 0 skipped (was 172)
 - Measured (Intel Core i5-7200U @2.50GHz, 2C/4T, 7.88 GiB RAM, Windows 10 Enterprise 19045, Python 3.12.10, OR-Tools 9.15.6755): synthetic network 521 nodes / 2,070 arcs (40x13 layers + destination, seed 20261209). Dijkstra median 0.1968 s (min 0.1887, max 0.3126), OR-Tools median 4.0699 s (min 3.4362, max 4.5122); 3 options each. Numbers and machine specs recorded in `docs/BENCHMARKS.md`; Dockerfile/CI unchanged. `tests/test_scale_graph.py` guards the 500+/2000+ invariants and Dijkstra smoke; OR-Tools timing is not run in CI.
+
+## B6 - Offline dashboard map and option comparison
+- Files: `api/main.py`, `api/index.html`, `tests/test_api.py`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`, `BLOCKERS.md`, `PROGRESS.md`
+- Tests: 178 passed, 0 skipped (was 176)
+- Decisions: `/api/state` now returns a `map` payload built only from synthetic simdata: 9 nodes with lat/lon, 13 arcs with restricted flags, blocked flags from the impact analyzer, and `FOB_NORTH` as destination. The dashboard renders an inline SVG map (viewBox 900x440, no external tiles/scripts) with open arcs, red dashed restricted arcs, blocked/destination markers, faint alternative routes, a bold selected route, a route picker, and an option comparison table. Tests assert the payload shape/coords/flags, restricted arcs, blocked `PORT_X`, absence of tile/geocoding hosts, and no external script tags. Playwright/Chromium install was cancelled after the time box; exact manual screenshot steps are in `BLOCKERS.md`.

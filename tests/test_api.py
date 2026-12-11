@@ -51,6 +51,40 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(j["audit_valid"])
         self.assertGreaterEqual(len(j["guardian_rejected"]), 2)  # E3 injection, E4 tampered
 
+    def test_state_map_payload_is_offline_and_complete(self):
+        r = self._get("/api/state")
+        self.assertEqual(r.status_code, 200)
+        mp = r.json()["map"]
+        self.assertEqual(set(mp.keys()), {"nodes", "edges", "destination"})
+        self.assertEqual(mp["destination"], "FOB_NORTH")
+        nodes = {n["id"]: n for n in mp["nodes"]}
+        self.assertGreaterEqual(len(nodes), 9)
+        self.assertIn("FOB_NORTH", nodes)
+        self.assertIn("PORT_X", nodes)
+        self.assertTrue(nodes["PORT_X"]["blocked"])  # disruption in the scripted scenario
+        for node in nodes.values():
+            self.assertIsInstance(node["lat"], float)
+            self.assertIsInstance(node["lon"], float)
+            self.assertIsInstance(node["blocked"], bool)
+        restricted = [(e["from"], e["to"]) for e in mp["edges"] if e["restricted"]]
+        self.assertIn(("PORT_Y", "PORT_Z"), restricted)
+        self.assertIn(("PORT_Z", "FOB_NORTH"), restricted)
+        # Map data must not contain any external tile/geocoding URLs.
+        blob = str(mp).lower()
+        for host in ("tile.", "openstreetmap", "mapbox", "googleapis", "arcgis"):
+            self.assertNotIn(host, blob)
+
+    def test_index_has_offline_map_and_no_external_tiles(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        html = r.text
+        for marker in ('id="map"', 'id="routePicker"', 'id="optCompare"', "function renderMap(", "function selectRoute("):
+            self.assertIn(marker, html)
+        self.assertNotIn("<script src=", html)
+        low = html.lower()
+        for host in ("tile.openstreetmap", "mapbox", "googleapis", "arcgis", "leaflet"):
+            self.assertNotIn(host, low)
+
     def test_approve_verifies_and_records(self):
         state = self._get("/api/state").json()
         ship = next(iter(state["plans"].keys()))

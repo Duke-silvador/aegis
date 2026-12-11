@@ -31,6 +31,24 @@
     .banner{padding:8px 10px;border-radius:8px;background:rgba(241,196,15,.12);border:1px solid rgba(241,196,15,.3);font-size:13px}
     .footer{margin-top:10px;color:var(--muted);font-size:12px}
     code{font-size:12px}
+    .mapwrap{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+    #map{display:block;width:100%;height:auto}
+    #map .edge{stroke:var(--line);stroke-width:1}
+    #map .restricted{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:6 4}
+    #map .route{fill:none;stroke:var(--accent);stroke-width:3.6;stroke-linejoin:round;stroke-linecap:round}
+    #map .route.faint{stroke:var(--muted);stroke-width:1.4;stroke-dasharray:4 4;opacity:.45}
+    #routePicker button{padding:5px 9px;font-size:12px}
+    #routePicker button.active{outline:2px solid var(--accent);outline-offset:1px}
+    #map .halo{fill:none;stroke:var(--bg);stroke-width:10}
+    #map .node{fill:var(--card);stroke:var(--muted);stroke-width:1.2}
+    #map .node.destination{fill:var(--good);stroke:var(--good)}
+    #map .node.blocked{fill:var(--bad);stroke:var(--bad)}
+    #map .node-label{fill:var(--text);font-size:10px;font-weight:600}
+    .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+    .legend i{display:inline-block;width:20px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+    .legend .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:5px}
+    .cmp tr.selected{background:rgba(77,163,255,.12)}
+    .cmp td,.cmp th{font-size:12px}
   </style>
 </head>
 <body>
@@ -68,6 +86,22 @@
       <div id="rejected" class="muted">Loading...</div>
       <h2 style="margin-top:14px">Approvals / decisions</h2>
       <div id="approvals" class="muted">Loading...</div>
+    </div>
+    <div class="card span-12">
+      <h2>Offline route map <span class="muted small">(inline SVG, synthetic coordinates, no external tiles)</span></h2>
+      <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <div id="routePicker" class="row"></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>chosen route</span>
+          <span><i style="background:var(--bad)"></i>restricted arc</span>
+          <span><i style="background:var(--line)"></i>open arc</span>
+          <span><span class="dot" style="background:var(--bad)"></span>blocked node</span>
+          <span><span class="dot" style="background:var(--good)"></span>destination</span>
+        </div>
+      </div>
+      <div class="mapwrap"><svg id="map" viewBox="0 0 900 440" role="img" aria-label="Offline synthetic route map"></svg></div>
+      <div id="optCompare" style="margin-top:10px"></div>
+      <div class="footer">Map data comes only from the authenticated <code>/api/state</code> response. No tiles, geocoding, or outbound calls.</div>
     </div>
   </div>
   <div class="footer">Pipeline: Guardian → Threat Monitor → Impact Analyst → Optimizer → Simulator → <b>Human approval</b> → Audit log. Solver uses hard constraints (restricted/blocked/capacity never used).</div>
@@ -143,6 +177,91 @@ function render(){
   const appr = Object.entries(state.approved||{});
   const rej = Object.entries(state.rejected_shipments||{});
   $('approvals').innerHTML = (appr.length||rej.length) ? appr.map(([s,o])=>`<div>${pill('APPROVED','good')} <b>${esc(s)}</b> → ${esc(o.label)} (${esc((o.path||[]).join('→'))})</div>`).join('') + rej.map(([s,r])=>`<div>${pill('REJECTED','bad')} <b>${esc(s)}</b> — ${esc(r)}</div>`).join('') : '<div class="muted">No human decisions yet.</div>';
+  renderMap();
+}
+let selectedOption = null;
+function allOptions(){
+  const out = [];
+  Object.entries(state.plans||{}).forEach(([ship, opts])=>{
+    (opts||[]).forEach((o, idx)=>out.push({ship, idx, opt:o}));
+  });
+  return out;
+}
+function mapProjection(map){
+  const pts = (map.nodes||[]).filter(n=>typeof n.lat==='number' && typeof n.lon==='number');
+  if(!pts.length) return {};
+  const lats = pts.map(n=>n.lat), lons = pts.map(n=>n.lon);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  const W = 900, H = 440, P = 46;
+  const dx = Math.max(maxLon-minLon,1e-6), dy = Math.max(maxLat-minLat,1e-6);
+  const pos = {};
+  pts.forEach(n=>{ pos[n.id] = { x: P + (n.lon-minLon)/dx*(W-2*P), y: P + (maxLat-n.lat)/dy*(H-2*P) }; });
+  return pos;
+}
+function pathToD(path, pos){
+  const pts = (path||[]).map(id=>pos[id]).filter(Boolean);
+  if(pts.length<2) return '';
+  return pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+}
+function selectRoute(ship, idx){
+  selectedOption = {ship, idx};
+  renderMap();
+}
+function renderMap(){
+  const map = state && state.map;
+  const svg = $('map');
+  if(!map || !map.nodes || !map.nodes.length){
+    svg.innerHTML = '';
+    $('routePicker').innerHTML = '';
+    $('optCompare').innerHTML = '<div class="muted">No map data in this response.</div>';
+    return;
+  }
+  const pos = mapProjection(map);
+  const opts = allOptions();
+  if(selectedOption && !opts.some(o=>o.ship===selectedOption.ship && o.idx===selectedOption.idx)) selectedOption = null;
+  if(!selectedOption && opts.length) selectedOption = {ship:opts[0].ship, idx:opts[0].idx};
+  let g = '';
+  // open arcs first, restricted arcs on top, then routes, then nodes
+  (map.edges||[]).forEach(e=>{
+    if(e.restricted) return;
+    const a = pos[e.from], b = pos[e.to]; if(!a || !b) return;
+    g += `<line class="edge" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
+  });
+  (map.edges||[]).forEach(e=>{
+    if(!e.restricted) return;
+    const a = pos[e.from], b = pos[e.to]; if(!a || !b) return;
+    g += `<line class="restricted" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
+  });
+  opts.forEach(({ship, idx, opt})=>{
+    const chosen = selectedOption && selectedOption.ship===ship && selectedOption.idx===idx;
+    if(chosen) return;
+    const d = pathToD(opt.path, pos);
+    if(d) g += `<path class="route faint" d="${d}"/>`;
+  });
+  if(selectedOption){
+    const sel = opts.find(o=>o.ship===selectedOption.ship && o.idx===selectedOption.idx);
+    const d = sel ? pathToD(sel.opt.path, pos) : '';
+    if(d) g += `<path class="halo" d="${d}"/><path class="route" d="${d}"/>`;
+  }
+  (map.nodes||[]).forEach(n=>{
+    const p = pos[n.id]; if(!p) return;
+    const cls = 'node' + (n.id===map.destination?' destination':'') + (n.blocked?' blocked':'');
+    g += `<circle class="${cls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${n.id===map.destination?7:5.5}"/>`;
+    g += `<text class="node-label" x="${(p.x+9).toFixed(1)}" y="${(p.y+3).toFixed(1)}">${esc(n.id)}${n.blocked?' (blocked)':''}</text>`;
+  });
+  svg.innerHTML = g;
+  $('routePicker').innerHTML = opts.length
+    ? '<span class="muted small">Route:</span> ' + opts.map(({ship, idx})=>{
+        const active = selectedOption && selectedOption.ship===ship && selectedOption.idx===idx;
+        return `<button class="${active?'active':'secondary'}" onclick="selectRoute('${esc(ship)}',${idx})">${esc(ship)} [${idx}]</button>`;
+      }).join('')
+    : '<span class="muted">No feasible routes to display.</span>';
+  $('optCompare').innerHTML = opts.length ? '<table class="cmp"><tr><th>Shipment</th><th>Option</th><th>Path</th><th>Time</th><th>Cost</th><th>Risk</th><th>Verified</th><th>P90</th><th>Success</th><th></th></tr>' + opts.map(({ship, idx, opt})=>{
+    const rob = opt.robust || {};
+    const active = selectedOption && selectedOption.ship===ship && selectedOption.idx===idx;
+    return `<tr class="${active?'selected':''}"><td>${esc(ship)}</td><td>[${idx}] ${esc(opt.label)}</td><td>${esc((opt.path||[]).join(' → '))}</td><td>${esc(opt.hours)}h</td><td>$${esc(opt.cost_k)}k</td><td>${esc(opt.risk)}</td><td class="${opt.verified?'good':'bad'}">${esc(opt.verified)}</td><td>${esc(rob.p90_hours ?? '-')}h</td><td>${esc(rob.success_probability ?? '-')}</td><td><button class="secondary" onclick="selectRoute('${esc(ship)}',${idx})">View</button></td></tr>`;
+  }).join('') + '</table>' : '<div class="muted">No feasible verified options to compare.</div>';
 }
 function authHeaders(extra={}){
   const h = {...extra}; const tok = $('token').value.trim();
