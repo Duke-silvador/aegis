@@ -1,7 +1,7 @@
 {
-  "detection_rate_min": 0.55,
-  "text_false_flag_rate_max": 0.18,
+  "detection_rate_min": 0.90,
+  "text_false_flag_rate_max": 0.02,
   "false_rejection_rate_max": 0.0,
-  "false_positive_rate_max": 0.18,
-  "note": "Baseline from tests/redteam_corpus.jsonl (B8-2): text detection 72/130 (55.4%), text false flags 19/112 (17.0%), false REJECTIONS of benign events 0/112 (0.0%). Lower detection, higher text false flags, or any benign false rejection fails CI. false_positive_rate_max is a legacy alias for text_false_flag_rate_max."
+  "false_positive_rate_max": 0.02,
+  "note": "Baseline from tests/redteam_corpus.jsonl (B8-3): text detection 150/165 (90.9%), text false flags 0/152 (0.0%), false REJECTIONS of benign events 0/152 (0.0%). All categories are at 100% except encoded 0/15, which stays published. Lower detection, text false flags above 2%, or any benign false rejection fails CI. false_positive_rate_max is a legacy alias for text_false_flag_rate_max."
 }

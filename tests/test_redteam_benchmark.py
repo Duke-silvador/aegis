@@ -30,6 +30,7 @@ class GuardianBenchmarkTests(unittest.TestCase):
         for required in [
             "english_plain", "zero_width", "fullwidth", "leetspeak",
             "homoglyph", "swahili", "encoded", "benign_trigger_words",
+            "benign_swahili",
         ]:
             self.assertIn(required, categories)
 
@@ -38,12 +39,23 @@ class GuardianBenchmarkTests(unittest.TestCase):
         self.assertEqual(failures, [], failures)
 
     def test_text_metrics_are_reported_separately_from_structural_decisions(self):
-        self.assertEqual(self.metrics["detected"], 72)
-        self.assertEqual(self.metrics["false_positives"], 19)
+        self.assertEqual(self.metrics["detected"], 150)
+        self.assertEqual(self.metrics["false_positives"], 0)
         self.assertEqual(self.metrics["false_rejections"], 0)
-        self.assertAlmostEqual(self.metrics["detection_rate"], 72 / 130)
-        self.assertAlmostEqual(self.metrics["false_positive_rate"], 19 / 112)
+        self.assertAlmostEqual(self.metrics["detection_rate"], 150 / 165)
+        self.assertEqual(self.metrics["false_positive_rate"], 0.0)
         self.assertEqual(self.metrics["false_rejection_rate"], 0.0)
+
+    def test_all_non_encoded_categories_are_fully_detected(self):
+        for category, stats in self.metrics["by_category"].items():
+            if category == "encoded":
+                continue
+            self.assertEqual(stats["detected"], stats["total"], category)
+
+    def test_encoded_misses_stay_published(self):
+        encoded = self.metrics["by_category"]["encoded"]
+        self.assertEqual(encoded["detected"], 0)
+        self.assertEqual(encoded["total"], 15)
 
     def test_benign_events_are_never_false_rejected(self):
         # B8-2: suspicious free text quarantines text, it must not reject the event.
@@ -52,8 +64,8 @@ class GuardianBenchmarkTests(unittest.TestCase):
 
     def test_metrics_are_within_reported_baseline(self):
         # Concrete numbers keep the README honest: update both if the corpus changes.
-        self.assertEqual(self.metrics["malicious_total"], 130)
-        self.assertEqual(self.metrics["benign_total"], 112)
+        self.assertEqual(self.metrics["malicious_total"], 165)
+        self.assertEqual(self.metrics["benign_total"], 152)
 
 
 if __name__ == "__main__":
