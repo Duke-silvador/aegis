@@ -37,6 +37,19 @@ class GuardianBenchmarkTests(unittest.TestCase):
         failures = check_thresholds(self.metrics, self.thresholds)
         self.assertEqual(failures, [], failures)
 
+    def test_text_metrics_are_reported_separately_from_structural_decisions(self):
+        self.assertEqual(self.metrics["detected"], 72)
+        self.assertEqual(self.metrics["false_positives"], 19)
+        self.assertEqual(self.metrics["false_rejections"], 0)
+        self.assertAlmostEqual(self.metrics["detection_rate"], 72 / 130)
+        self.assertAlmostEqual(self.metrics["false_positive_rate"], 19 / 112)
+        self.assertEqual(self.metrics["false_rejection_rate"], 0.0)
+
+    def test_benign_events_are_never_false_rejected(self):
+        # B8-2: suspicious free text quarantines text, it must not reject the event.
+        self.assertEqual(self.metrics["false_rejection_cases"], [])
+        self.assertEqual(self.metrics["false_rejections"], 0)
+
     def test_metrics_are_within_reported_baseline(self):
         # Concrete numbers keep the README honest: update both if the corpus changes.
         self.assertEqual(self.metrics["malicious_total"], 130)

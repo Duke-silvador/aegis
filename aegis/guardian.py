@@ -1,6 +1,20 @@
-"""Guardian: validates inbound data. Rejects tampering and prompt injection BEFORE any agent uses it."""
+"""Guardian: two-tier validation before any agent uses inbound data.
+
+Tier 1 (hard reject): schema/range failures, unknown nodes, untrusted sources,
+and duplicate/replay IDs reject the whole event.
+
+Tier 2 (quarantine text): suspicious free text on an otherwise valid, trusted
+event does NOT reject the structured report. The text is removed from the event
+(so no downstream agent sees it) and kept only as an escaped, explicitly
+"unverified" display string in the audit log. This is structural isolation:
+plans are driven by validated structured fields, never by free text.
+
+Replay detection lives in ``filter_events`` because it needs batch state.
+"""
+import html
 import re
 import unicodedata
+
 from .simdata import NODES
 
 TRUSTED = {"port_authority_feed": 0.9, "weather_api": 0.8, "cisa_feed": 0.85}
@@ -33,6 +47,23 @@ def _normalize_text(text):
     return t
 
 
+def _escaped_display(text):
+    """Escaped, length-limited preview. Display-only and always flagged unverified."""
+    clean = "".join(
+        ch for ch in str(text)
+        if ch in "\n\t" or not unicodedata.category(ch).startswith("C")
+    )
+    return html.escape(clean, quote=True)[:MAX_DETAIL_LEN]
+
+
+def _text_injection_reasons(text):
+    """Return matching injection patterns for free text (matching only)."""
+    if not isinstance(text, str):
+        return []
+    normalized = _normalize_text(text)
+    return [f"prompt-injection pattern: {pat}" for pat in INJECTION if re.search(pat, normalized)]
+
+
 def _field_too_long(ev):
     for k in ("id", "source", "node", "type"):
         if len(str(ev.get(k, ""))) > MAX_FIELD_LEN:
@@ -45,7 +76,14 @@ def _field_too_long(ev):
 def check_event(ev):
     reasons = []
     if not isinstance(ev, dict):
-        return {"ok": False, "trust": 0.0, "reasons": ["event must be an object"]}
+        return {
+            "ok": False,
+            "trust": 0.0,
+            "reasons": ["event must be an object"],
+            "quarantined": False,
+            "text_reasons": [],
+            "safe_detail": "",
+        }
     too_long = _field_too_long(ev)
     if too_long:
         reasons.append(too_long)
@@ -54,16 +92,23 @@ def check_event(ev):
     sev = ev.get("severity")
     if not isinstance(sev, (int, float)) or isinstance(sev, bool) or not (0 <= float(sev) <= 1):
         reasons.append("severity out of range")
-    detail = _normalize_text(ev.get("detail", ""))
-    # also check source/node/id for injection payloads smuggled in metadata
-    blob = " ".join([detail, _normalize_text(ev.get("source", "")), _normalize_text(ev.get("id", ""))])
-    for pat in INJECTION:
-        if re.search(pat, blob):
-            reasons.append(f"prompt-injection pattern: {pat}")
     trust = TRUSTED.get(ev.get("source"), 0.2)
     if trust < 0.5:
         reasons.append(f"untrusted source '{ev.get('source')}'")
-    return {"ok": not reasons, "trust": trust, "reasons": reasons}
+
+    detail = ev.get("detail", "")
+    if not isinstance(detail, str):
+        detail = ""
+    text_reasons = _text_injection_reasons(detail)
+    quarantined = bool(text_reasons) and not reasons
+    return {
+        "ok": not reasons,
+        "trust": trust,
+        "reasons": reasons,
+        "quarantined": quarantined,
+        "text_reasons": text_reasons,
+        "safe_detail": _escaped_display(detail),
+    }
 
 
 def filter_events(events, audit, seen_ids=None):
@@ -79,8 +124,30 @@ def filter_events(events, audit, seen_ids=None):
             continue
         seen.add(eid)
         r = check_event(ev)
-        label = "UNCLASSIFIED-SYNTHETIC" if r["ok"] else "SYNTHETIC-RESTRICTED"
-        audit.record("guardian", "accepted" if r["ok"] else "REJECTED", {"event": ev.get("id"), **r}, classification=label)
-        if r["ok"]:
-            clean.append({**ev, "trust": r["trust"]})
+        if not r["ok"]:
+            audit.record("guardian", "REJECTED", {"event": eid, **r}, classification="SYNTHETIC-RESTRICTED")
+            continue
+        accepted = dict(ev)
+        if r["quarantined"]:
+            # Structural isolation: free text is dropped before every downstream agent.
+            accepted.pop("detail", None)
+            accepted["detail_quarantined"] = True
+            accepted["text_detected"] = True
+            audit.record("guardian", "GUARDIAN_QUARANTINED_TEXT", {
+                "event": eid,
+                "reasons": r["text_reasons"],
+                "preview": r["safe_detail"],
+                "display_flag": "unverified",
+            }, classification="SYNTHETIC-RESTRICTED")
+        else:
+            accepted["detail"] = ev.get("detail", "")
+        accepted["trust"] = r["trust"]
+        audit.record("guardian", "accepted", {
+            "event": eid,
+            "ok": True,
+            "trust": r["trust"],
+            "quarantined": r["quarantined"],
+            "text_reasons": r["text_reasons"],
+        }, classification="UNCLASSIFIED-SYNTHETIC")
+        clean.append(accepted)
     return clean
