@@ -61,7 +61,7 @@ class CIWorkflowPinningTests(unittest.TestCase):
             "actions/setup-python": "a26af69be951a213d495a4c3e4e4022e16d87065",
             "actions/upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02",
             "hadolint/hadolint-action": "54c9adbab1582c2ef04b2016b760714a4bfde3cf",
-            "aquasecurity/trivy-action": "915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2",
+            "aquasecurity/trivy-action": "57a97c7e7821a5776cebc9bb87c984fa69cba8f1",
             "sigstore/cosign-installer": "dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da",
         }
         for action, sha in expected.items():
