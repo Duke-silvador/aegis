@@ -50,10 +50,10 @@ the limitation is stated; nothing here is a certification claim.
 
 | OWASP LLM Top 10 risk | Status | What AEGIS-LOG does | Limits / not covered |
 |---|---|---|---|
-| LLM01 Prompt Injection | Partial (rule-based) | `guardian.py` validates every inbound event before use. Normalizes Unicode (NFKC), strips zero-width/control chars, collapses whitespace, lowercases, then matches injection patterns (ignore instructions, auto-approve, bypass, reveal secrets, etc.). Injection in detail/source/id is checked. | Regex/rule-based only; no ML classifier, no semantic jailbreak detector. Novel paraphrases/encodings may evade. No model-guardrail product integrated. |
+| LLM01 Prompt Injection | Mitigated by design for free text; detector is defense-in-depth | **Two-tier Guardian.** Tier 1 hard-rejects schema/range/unknown-node/untrusted-source/replay failures. Tier 2 quarantines suspicious free text on an otherwise valid trusted event: the raw text is dropped before every downstream agent and kept only as an escaped audit preview flagged `unverified`; structured fields remain. Matching uses separate folded copies (NFKC, zero-width stripped and space-replaced, homoglyph and leetspeak folding) plus English and Swahili patterns with negation/quoted/training context rules. Measured: text detection 150/165 = 90.9%, benign text false flags 0/152 = 0.0%, benign false rejections 0/152 = 0.0%, end-to-end plan/approval change 0/165 = 0.0%. | Regex is bypassable: encoded payloads (0/15) and novel paraphrases can evade it, so the primary control is **structural isolation** — free text never feeds the solver, orders, or approvals. A compromised trusted source that fabricates *structured* fields is out of scope for text rules; provenance signing and multi-source fusion are the only mitigations. |
 | LLM02 Sensitive Information Disclosure | Partial | No secrets in code; `.env` gitignored; `.env.example` provided. LLM explainer uses env vars and mock fallback. | No runtime secret scanning, DLP, KMS integration, or redaction pipeline. Logs may contain synthetic operational details. |
 | LLM03 Supply Chain | Partial | Core is stdlib-only; optional deps are isolated in `requirements-optional.txt`. CI generates a **CycloneDX** SBOM and runs Hadolint/Trivy; `docs/SUPPLY-CHAIN.md` documents the flow. | No dependency lockfile/pin enforcement, no signed provenance/SLSA claim, no cosign verification gate. |
-| LLM04 Data and Model Poisoning | Partial | Guardian rejects untrusted sources, unknown nodes, out-of-range/tampered severity, duplicate flood/replay IDs. Fusion dedupes per node/type and computes confidence. | No provenance cryptography, no signed feeds, no anomaly model. Trust list is static/synthetic. |
+| LLM04 Data and Model Poisoning | Partial | Guardian rejects untrusted sources, unknown nodes, out-of-range/tampered severity, duplicate flood/replay IDs, and schema-invalid fields. Fusion dedupes per node/type and computes confidence; every option is re-verified before approval. | No provenance cryptography, no signed feeds, no anomaly model. Trust list is static/synthetic. A compromised trusted source can fabricate structured fields; text rules cannot detect that. |
 | LLM05 Improper Output Handling | Partial | LLM explainer output is display-only, sanitized to plain text, length-limited, and never fed to solver/orchestrator. | No structured output schema enforcement for real LLM providers; no HTML sanitizer beyond plain-text rendering. |
 | LLM06 Excessive Agency | Strong for this scope | LLMs never select routes or change orders. Solver is deterministic code. Human approval is the only path that records `APPROVED`; the two-person rule is enforced in the shared approval core; the simulator re-verifies before approval. | JWT roles are endpoint-level only (no object/attribute-level authorization). Identity is dev-local; no enterprise IdP/SSO/MFA. |
 | LLM07 System Prompt Leakage | Partial | Explainer uses a fixed local template by default; no hidden system prompt is exposed. Injection patterns include "system prompt" / "reveal secret". | If a real LLM provider is enabled later, provider-side prompt leakage risks remain. |
@@ -61,13 +61,32 @@ the limitation is stated; nothing here is a certification claim.
 | LLM09 Misinformation | Partial | Solver/simulator produce deterministic evidence; explainer is labeled display-only. Robust Monte Carlo reports uncertainty (expected/P90/success probability). | LLM explanations may be wrong/misleading when real provider is enabled; no factuality evaluator in CI. |
 | LLM10 Unbounded Consumption | Partial | Guardian enforces max field/detail lengths. Duplicate IDs rejected. OR-Tools solver has time limit. | No API rate limiting, no request quotas, no token/cost budget enforcement, no WAF. |
 
+### Why structural isolation is the primary prompt-injection control
+
+Decision inputs are validated structured fields; free text is never read by the solver, orchestrator,
+or approval core. Guardian's regex only decides whether text is quarantined (and shown as an escaped
+`unverified` audit preview). Therefore the system remains safe when detection fails: the published
+encoded misses (0/15) cannot alter a plan, option, order, or approval because their text is never a
+decision input. The regex is defense-in-depth — it keeps untrusted text away from agents/displays and
+records the attempt in the audit log. Detection metrics are reported separately from false rejections
+and end-to-end attack success so these claims stay falsifiable.
+
 ## Red-team coverage
 
-`tests/test_redteam.py` includes 25+ cases: prompt-injection variants (spaced, zero-width, Unicode
-NFKC, auto-approve, bypass, exfiltration, reveal secret/system prompt), tampered severity/node,
-spoofed source, oversized fields/detail, non-dict events, duplicate flood/replay, restricted-zone
-routing attempts, blocked-node routing, stale/invalid option verification, insufficient-stock option,
-and audit tamper/reorder detection.
+`tests/test_redteam.py` includes 30+ cases: prompt-injection variants (spaced, zero-width, Unicode
+NFKC, leetspeak, homoglyph, Swahili, auto-approve, bypass, exfiltration, reveal secret/system prompt),
+context-suppression counterexamples (negated policy, quoted training text), tampered severity/node,
+spoofed source, schema-invalid fields (bad id/type, non-string detail), oversized fields/detail,
+non-dict events, duplicate flood/replay, restricted-zone routing attempts, blocked-node routing,
+stale/invalid option verification, insufficient-stock option, and audit tamper/reorder detection.
+
+`tests/test_guardian_isolation.py` pins the two-tier contract: text is quarantined (not rejected) on a
+valid trusted event, never reaches downstream agents, appears only as an escaped `unverified` audit
+preview, and replay/schema/range/source failures still hard-reject. `tests/test_redteam_e2e.py` and
+`evals/redteam/e2e.py` inject every malicious corpus payload into `detail`, `id`, `source`, `type`,
+and `node` through the full pipeline: 0/165 = 0.0% change any plan, option, approved order, or
+human-decision audit action. `evals/redteam/benchmark.py` measures text detection (150/165 = 90.9%),
+text false flags (0/152 = 0.0%), and benign false rejections (0/152 = 0.0%).
 
 Additional suites cover signed-audit mode/key pinning (`tests/test_audit_signed.py`), independent
 simulator verification (`tests/test_simulator.py`), API auth/role matrix, reset gating, double
@@ -81,7 +100,8 @@ decisions, and persistence failure (`tests/test_api.py`), the shared two-person 
 - No real feed signing/provenance.
 - No rate limiting, WAF, or TLS termination config in this repository.
 - No centralized immutable log service, secure timestamping, retention policy, or SIEM integration.
-- Rule-based injection detection is bypassable by novel attacks.
+- Rule-based injection detection is bypassable by novel attacks and encoded payloads (15 published misses). It is **defense-in-depth**: structural isolation (quarantined free text never reaches the solver, orders, or approvals) is the primary control.
+- A compromised trusted feed can fabricate structured fields; text rules cannot detect that. No feed signing/provenance is implemented, so multi-source fusion and human approval are the only mitigations.
 - SQLite persistence is local/demo-grade and the API state is in-memory and **single-worker**; no shared-state backend is implemented.
 - No dependency lockfile enforcement or signed build provenance.
 - Not evaluated for real operational use, and not certified/accredited against any standard.

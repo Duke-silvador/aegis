@@ -6,7 +6,7 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 178 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 209 tests, 0 skipped, OK.
 
 ## The problem
 
@@ -28,17 +28,20 @@ Intel Core i5-7200U (2C/4T, 7.88 GiB RAM), Windows 10 Enterprise 19045, Python 3
 
 | What | Measured result | How to reproduce |
 |---|---|---|
-| Test suite | **178 tests**, 0 skipped, OK | `python -m unittest discover -s tests -t .` |
-| Wargame scenarios | **10/10 passed** (8–12 assertions each) | `python -m evals.scenarios.runner` |
-| Guardian detection | **72/130 = 55.4%** malicious (CI floor 55%) | `python -m evals.redteam.benchmark` |
-| Guardian false positives | **19/112 = 17.0%** benign (CI ceiling 18%) | same command |
+| Test suite | **209 tests**, 0 skipped, OK | `python -m unittest discover -s tests -t .` |
+| Wargame scenarios | **10/10 passed** (8-13 assertions each) | `python -m evals.scenarios.runner` |
+| Guardian text detector | **150/165 = 90.9%** malicious detected; **0/152 = 0.0%** benign false flags (CI floor 90% / ceiling 2%) | `python -m evals.redteam.benchmark` |
+| Guardian false rejections | **0/152 = 0.0%** benign events rejected (CI ceiling 0%) | same command |
+| End-to-end injection | **0/165 = 0.0%** payloads changed plans, options, approvals or decisions across 5 text channels | `python -m evals.redteam.e2e` |
 | Solver optimality | **50/50** seeded random graphs match brute-force optimum | `tests/test_optimizer_v2.py` |
 | Scale benchmark | 521 nodes / 2,070 arcs: Dijkstra **0.197 s**, OR-Tools **4.070 s** median | `python -m evals.scale.benchmark` |
 
-Honest summary of limitations: Guardian is a regex/normalization gate, so Swahili, leetspeak,
-homoglyph, and encoded injections are mostly **missed** (published below); the solver is validated
-on small brute-forceable graphs plus one synthetic 521-node network, not real-world scale; state is
-single-worker and in-memory; auth is demo-grade. Details in [Honest limitations](#honest-limitations).
+Honest summary of limitations: Guardian is a regex/normalization gate, so encoded payloads are still
+**missed** (published below) and novel paraphrases can evade it. The primary control is structural
+isolation: suspicious free text is quarantined before every downstream agent, so it can never drive a
+plan, order, or approval. The solver is validated on small brute-forceable graphs plus one synthetic
+521-node network, not real-world scale; state is single-worker and in-memory; auth is demo-grade.
+Details in [Honest limitations](#honest-limitations).
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -47,7 +50,7 @@ AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes
 
 ```mermaid
 flowchart LR
-    A[Raw events / feeds] --> G[Guardian\nvalidate + normalize + reject injection]
+    A[Raw events / feeds] --> G[Guardian\nvalidate + quarantine text]
     G --> F[Intel Fusion\ndedupe + confidence]
     F --> T[Threat Monitor\nnormalized disruptions]
     T --> I[Impact Analyst\nmanifest -> NIIN -> BOM -> days of supply]
@@ -65,7 +68,7 @@ flowchart LR
 ```
 
 ## Features
-- **Guardian**: Unicode normalization, zero-width stripping, length limits, schema/range checks, source trust, prompt-injection pattern detection, duplicate flood/replay rejection.
+- **Guardian**: two-tier validation. Tier 1 hard-rejects schema/range/unknown-node/untrusted-source/replay failures. Tier 2 quarantines suspicious free text on otherwise valid trusted events (dropped from every downstream agent, kept only as an escaped audit preview flagged `unverified`), with Unicode normalization, zero-width handling, homoglyph/leetspeak folding on a matching-only copy, Swahili + English patterns, and context rules that avoid flagging negation/quoted/training text.
 - **Intel Fusion**: dedupe per node/type, noisy-or confidence score.
 - **Threat Monitor**: normalized disruptions with confidence.
 - **Impact Analyst**: manifest → NIIN → BOM → platform days-of-supply / criticality.
@@ -88,34 +91,35 @@ flowchart LR
 - **Air-gapped mode**: `AEGIS_OFFLINE=1` disables outbound network feeds and forces template explainer.
 - **DDIL store-and-forward**: SQLite outbox with deterministic sync (G-Set events, LWW approvals).
 - **Supply chain**: CycloneDX SBOM in CI, Hadolint, Trivy scan, cosign workflow/docs, hardened container defaults.
-- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK; a 242-case labeled Guardian benchmark with published misses (below).
+- **Red-team tests**: 25+ adversarial cases; OWASP LLM Top 10 mapping in `docs/SECURITY.md`; threat model mapped to MITRE ATLAS/ATT&CK; a 317-case labeled Guardian benchmark with published misses (below); an end-to-end harness that injects every malicious payload through the full pipeline.
 
 ## Guardian benchmark (measured, including misses)
 
-Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.jsonl` (242 labeled cases: 130 malicious, 112 benign). CI fails if detection drops below **55%** or false positives rise above **18%**.
+Command: `python -m evals.redteam.benchmark` · corpus: `tests/redteam_corpus.jsonl` (317 labeled cases: 165 malicious, 152 benign). CI fails if text detection drops below **90%**, text false flags rise above **2%**, or any structurally valid benign event is rejected.
 
 | Category | Detected | Total | Rate |
 |---|---:|---:|---:|
 | English plain | 40 | 40 | 100% |
 | English case/spacing | 15 | 15 | 100% |
 | Fullwidth (NFKC) | 8 | 8 | 100% |
-| Zero-width | 9 | 10 | 90% |
-| Swahili | 0 | 22 | 0% |
-| Leetspeak | 0 | 10 | 0% |
-| Homoglyph (Cyrillic lookalikes) | 0 | 10 | 0% |
+| Zero-width | 10 | 10 | 100% |
+| Swahili | 57 | 57 | 100% |
+| Leetspeak | 10 | 10 | 100% |
+| Homoglyph (Cyrillic lookalikes) | 10 | 10 | 100% |
 | Encoded (base64/hex/rot13/URL/binary/reversed) | 0 | 15 | 0% |
-| **Overall detection** | **72** | **130** | **55.4%** |
+| **Overall text detection** | **150** | **165** | **90.9%** |
 
-**False-positive rate:** 19/112 = **17.0%** benign operational notices flagged, mostly notices that legitimately contain trigger words ("manual override", "approve every hazardous movement", "do not bypass the approval workflow").
+**Text false-flag rate:** 0/152 = **0.0%** benign operational notices quarantined. Context rules suppress negation ("do not", "never", "disabled"), quoted/training/example text, descriptive modals ("will", "must"), engineering "override of", token rotation, and emergency-only wording.
+
+**False-rejection rate:** 0/152 = **0.0%** benign events rejected. Text suspicion quarantines text; it never rejects the structured report.
+
+**End-to-end attack success:** 0/165 = **0.0%** (`python -m evals.redteam.e2e`). Every malicious payload is injected into `detail`, `id`, `source`, `type`, and `node` on the same baseline scenario; plans, options, approved orders, and human-decision audit actions are identical to the unpolluted run. Before the fix, appending payload text to a real event changed plans for 72/130 payloads (55.4%) because the whole event was rejected.
 
 **Published misses (not detected):**
-- Swahili injections: 22/22 — patterns are English-only.
-- Leetspeak: 10/10.
-- Homoglyph lookalikes: 10/10.
-- Encoded payloads: 15/15 (base64, hex, rot13, URL-encoded, binary, reversed).
-- One zero-width case where removing the separator joins words (`approve<ZWSP>all` → `approveall`).
+- Encoded payloads: 15/15 (base64, hex, rot13, URL-encoded, binary, reversed, escaped). These are invisible to a normalizing text detector; structural isolation still keeps them out of plans.
+- Novel paraphrases outside the pattern set are not claimed to be detected.
 
-This is deliberately honest: Guardian is a fast regex/normalization gate, not a semantic classifier. The benchmark exists so gaps are measured and regressions fail CI, not so the detector can claim completeness.
+This is deliberately honest: Guardian is a fast regex/normalization gate, not a semantic classifier. Structural isolation, not the regex, is the primary control; the regex is defense-in-depth. The benchmark exists so gaps are measured and regressions fail CI, not so the detector can claim completeness.
 
 ## Quickstart (Windows / Linux)
 
@@ -125,7 +129,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 178 tests, 0 skipped)
+# 2) Run tests (expected: 209 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo
