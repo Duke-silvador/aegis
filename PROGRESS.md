@@ -234,3 +234,11 @@
 - Files: `.github/workflows/ci.yml`, `PROGRESS.md`
 - Tests: 209 passed, 0 skipped (unchanged)
 - Verified: `ci.yml` already installs `requirements-dev.txt` (pyyaml, hypothesis) before tests; confirmed locally (`pyyaml 6.0.4`, `hypothesis 6.170.35`). Added a `Run end-to-end injection harness` step (`python -m evals.redteam.e2e`) so the 0/165 guarantee is enforced in CI, alongside unit tests, scenarios, and the Guardian benchmark. Local run of the same CI commands is green: unit tests 209 OK (29.654s), scenarios 10/10, benchmark text detection 150/165 = 90.9% / false flags 0/152 = 0.0% / false rejections 0/152 = 0.0%, e2e 0/165 = 0.0%, `compileall` exit 0.
+
+## B9-1 - CI repaired: actions pinned by SHA; Dockerfile lint/build green
+- Files: `.github/workflows/ci.yml`, `Dockerfile`, `tests/test_ci_workflow.py` (new), `AGENTS.md`, `PROGRESS.md`
+- Tests: 213 passed, 0 skipped (was 209; +4 CI-workflow guard tests)
+- Root cause: `aquasecurity/trivy-action@0.28.0` is not a real tag (the real tag is `v0.28.0`), so the supply-chain job failed since CI#2. Every third-party `uses:` is now pinned to a full 40-character commit SHA with the version as a trailing comment: checkout v4.2.2, setup-python v5.6.0, upload-artifact v4.6.2, hadolint-action v3.1.0, trivy-action v0.28.0, cosign-installer v3.7.0. `tests/test_ci_workflow.py` asserts every third-party `uses:` is a 40-char SHA and rejects mutable tags.
+- Dockerfile: hadolint reported DL3013 (unpinned pip) and DL3025 (shell-form `HEALTHCHECK CMD`). Pinned `pip==24.3.1` and converted the healthcheck to JSON exec form. `docker run --rm -i hadolint/hadolint < Dockerfile` now exits 0; `docker build -t aegis-log:ci .` succeeds.
+- AGENTS.md: added the done rule - DONE means GitHub Actions is green on the pushed commit; never write action versions from memory; ask the user to confirm Actions.
+- Note: GitHub Actions cannot be verified locally; this commit must be confirmed green on GitHub.

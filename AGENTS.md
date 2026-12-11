@@ -14,6 +14,7 @@ AEGIS-LOG is a **synthetic, fictional prototype** of a contested-logistics / sup
 - **No weakened tests.** Add tests for every feature. Never delete or weaken a test to make things pass.
 - **Green before commit.** Run `python -m unittest discover -s tests -t .` after each task; commit only when fully green.
 - **One commit per task.** Append to `PROGRESS.md` (task, files changed, test count, decisions). If blocked, write `BLOCKERS.md`, implement the best offline-safe alternative, and continue.
+- **CI is the definition of done.** DONE means GitHub Actions is green on the pushed commit; never write action versions from memory; ask the user to confirm Actions. Pin every third-party GitHub Action to a full 40-character commit SHA (with the version as a trailing comment), never a mutable tag.
 
 ## Working conventions
 - Extend existing modules; do not rewrite from scratch.
