@@ -229,3 +229,8 @@
 - Files: README.md, docs/SECURITY.md, docs/THREAT-MODEL.md, PROGRESS.md
 - Tests: 209 passed, 0 skipped (unchanged)
 - Measured: README "Measured results" now has three Guardian rows: text detector 150/165 = 90.9% detection and 0/152 = 0.0% benign text false flags; benign false REJECTIONS 0/152 = 0.0%; end-to-end attack success 0/165 = 0.0% across detail/id/source/type/node. Published misses reduced to encoded 0/15 (base64/hex/rot13/URL/binary/reversed) plus novel paraphrases; the previous Swahili/leetspeak/homoglyph misses are now detected. docs/SECURITY.md (LLM01/LLM04 rows, new rationale subsection, red-team coverage, known gaps) and docs/THREAT-MODEL.md (prompt-injection rows, new rationale section) now state that structural isolation (free text never reaches the solver, orders, or approvals) is the primary control and the regex is defense-in-depth, including the residual gaps.
+
+## B8-5 - CI installs dev deps and runs the end-to-end harness
+- Files: `.github/workflows/ci.yml`, `PROGRESS.md`
+- Tests: 209 passed, 0 skipped (unchanged)
+- Verified: `ci.yml` already installs `requirements-dev.txt` (pyyaml, hypothesis) before tests; confirmed locally (`pyyaml 6.0.4`, `hypothesis 6.170.35`). Added a `Run end-to-end injection harness` step (`python -m evals.redteam.e2e`) so the 0/165 guarantee is enforced in CI, alongside unit tests, scenarios, and the Guardian benchmark. Local run of the same CI commands is green: unit tests 209 OK (29.654s), scenarios 10/10, benchmark text detection 150/165 = 90.9% / false flags 0/152 = 0.0% / false rejections 0/152 = 0.0%, e2e 0/165 = 0.0%, `compileall` exit 0.
