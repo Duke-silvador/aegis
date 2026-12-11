@@ -6,7 +6,7 @@
 
 > **All data is synthetic/fictional. This is not a real military system.** It is a software engineering demo of agent orchestration, hard-constraint planning, human approval, and tamper-evident audit logging.
 
-**Test status (clean venv, Python 3.12):** 172 tests, 0 skipped, OK.
+**Test status (clean venv, Python 3.12):** 176 tests, 0 skipped, OK.
 
 ## What it does
 AEGIS-LOG simulates a contested logistics scenario: disruptions hit supply nodes, the system evaluates impact on platforms/parts, proposes verified reroute options, and waits for a human officer to approve or reject. No action is executed automatically.
@@ -93,7 +93,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt -r requirements-optional.txt
 
-# 2) Run tests (expected: 172 tests, 0 skipped)
+# 2) Run tests (expected: 176 tests, 0 skipped)
 python -m unittest discover -s tests -t . -v
 
 # 3) Run CLI demo
@@ -150,7 +150,7 @@ main.py                 # CLI demo
 | Category | Used now | Planned / optional | Out of scope (reason) |
 |---|---|---|---|
 | Core | Python stdlib, deterministic agents, hash-chained+signed audit | - | Real C2/mission systems (synthetic prototype only) |
-| Solver | Dijkstra + optional OR-Tools CP-SAT | MILP tuning | Real-world logistics optimization at scale |
+| Solver | Dijkstra + optional OR-Tools CP-SAT (measured on 521 nodes / 2,070 arcs, see `docs/BENCHMARKS.md`) | MILP tuning | Real-world logistics optimization at scale |
 | API/UI | FastAPI + plain HTML/JS | Real frontend framework | Production UX/auth flows |
 | Identity/Auth | JWT roles/clearance claims, two-person rule, optional Keycloak compose profile | OIDC/JWKS hardening, mTLS/CAC | Full IAM/SSO accreditation |
 | Policy | Local ABAC (label dominance), optional OPA endpoint | Central policy service | Classified policy enforcement |

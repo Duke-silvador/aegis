@@ -194,3 +194,8 @@
 - Files: `tests/redteam_corpus.jsonl` (242 cases: 130 malicious, 112 benign), `evals/redteam/build_corpus.py`, `evals/redteam/benchmark.py`, `evals/redteam/thresholds.json`, `tests/test_redteam_benchmark.py`, `README.md`, `.github/workflows/ci.yml`, `PROGRESS.md`
 - Tests: 172 passed, 0 skipped (was 167)
 - Measured: detection 72/130 = 55.4% (min 55%), false-positive rate 19/112 = 17.0% (max 18%). Categories: English plain/case-spacing/fullwidth 100%, zero-width 90%; Swahili 0/22, leetspeak 0/10, homoglyph 0/10, encoded 0/15. Misses and false positives are published in README; thresholds in `evals/redteam/thresholds.json` fail CI on regression. Corpus is deterministic via `python -m evals.redteam.build_corpus`.
+
+## B5 - Scale benchmark for both backends
+- Files: `evals/scale/graph.py`, `evals/scale/benchmark.py`, `tests/test_scale_graph.py`, `docs/BENCHMARKS.md`, `README.md`, `PROGRESS.md`
+- Tests: 176 passed, 0 skipped (was 172)
+- Measured (Intel Core i5-7200U @2.50GHz, 2C/4T, 7.88 GiB RAM, Windows 10 Enterprise 19045, Python 3.12.10, OR-Tools 9.15.6755): synthetic network 521 nodes / 2,070 arcs (40x13 layers + destination, seed 20261209). Dijkstra median 0.1968 s (min 0.1887, max 0.3126), OR-Tools median 4.0699 s (min 3.4362, max 4.5122); 3 options each. Numbers and machine specs recorded in `docs/BENCHMARKS.md`; Dockerfile/CI unchanged. `tests/test_scale_graph.py` guards the 500+/2000+ invariants and Dijkstra smoke; OR-Tools timing is not run in CI.
