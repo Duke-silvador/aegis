@@ -99,7 +99,7 @@
           <span><span class="dot" style="background:var(--good)"></span>destination</span>
         </div>
       </div>
-      <div class="mapwrap"><svg id="map" viewBox="0 0 900 440" role="img" aria-label="Offline synthetic route map"></svg></div>
+      <div class="mapwrap"><svg id="map" viewBox="0 0 1248 680" role="img" aria-label="Offline synthetic route map"></svg></div>
       <div id="optCompare" style="margin-top:10px"></div>
       <div class="footer">Map data comes only from the authenticated <code>/api/state</code> response. No tiles, geocoding, or outbound calls.</div>
     </div>
@@ -193,11 +193,47 @@ function mapProjection(map){
   const lats = pts.map(n=>n.lat), lons = pts.map(n=>n.lon);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
   const minLon = Math.min(...lons), maxLon = Math.max(...lons);
-  const W = 900, H = 440, P = 46;
+  const W = 1248, H = 680, P = 70;
   const dx = Math.max(maxLon-minLon,1e-6), dy = Math.max(maxLat-minLat,1e-6);
   const pos = {};
   pts.forEach(n=>{ pos[n.id] = { x: P + (n.lon-minLon)/dx*(W-2*P), y: P + (maxLat-n.lat)/dy*(H-2*P) }; });
   return pos;
+}
+function mapPositions(map){
+  // Server-provided hand-tuned layout coordinates take precedence; fall back to
+  // the lat/lon projection only if a payload lacks them.
+  const nodes = (map && map.nodes) || [];
+  if(nodes.length && nodes.every(n=>typeof n.x==='number' && typeof n.y==='number')){
+    const pos = {};
+    nodes.forEach(n=>{ pos[n.id] = {x:n.x, y:n.y}; });
+    return pos;
+  }
+  return mapProjection(map);
+}
+function labelBox(x, y, text, anchor){
+  const w = text.length*6.2, h = 12;
+  const x0 = anchor==='end' ? x-w : (anchor==='middle' ? x-w/2 : x);
+  return {x0, y0:y-10, x1:x0+w, y1:y-10+h};
+}
+function boxOverlap(a, b){
+  return !(a.x1<=b.x0 || b.x1<=a.x0 || a.y1<=b.y0 || b.y1<=a.y0);
+}
+function placeLabel(p, text, placed){
+  const W=1248, H=680;
+  const cands = [
+    {x:p.x+9, y:p.y+3, anchor:'start'},
+    {x:p.x-9, y:p.y+3, anchor:'end'},
+    {x:p.x, y:p.y-11, anchor:'middle'},
+    {x:p.x, y:p.y+17, anchor:'middle'},
+  ];
+  for(const c of cands){
+    const box = labelBox(c.x, c.y, text, c.anchor);
+    const inside = box.x0>=4 && box.x1<=W-4 && box.y0>=4 && box.y1<=H-4;
+    if(inside && !placed.some(b=>boxOverlap(b, box))){ placed.push(box); return c; }
+  }
+  const c = cands[0];
+  placed.push(labelBox(c.x, c.y, text, c.anchor));
+  return c;
 }
 function pathToD(path, pos){
   const pts = (path||[]).map(id=>pos[id]).filter(Boolean);
@@ -217,7 +253,7 @@ function renderMap(){
     $('optCompare').innerHTML = '<div class="muted">No map data in this response.</div>';
     return;
   }
-  const pos = mapProjection(map);
+  const pos = mapPositions(map);
   const opts = allOptions();
   if(selectedOption && !opts.some(o=>o.ship===selectedOption.ship && o.idx===selectedOption.idx)) selectedOption = null;
   if(!selectedOption && opts.length) selectedOption = {ship:opts[0].ship, idx:opts[0].idx};
@@ -244,11 +280,14 @@ function renderMap(){
     const d = sel ? pathToD(sel.opt.path, pos) : '';
     if(d) g += `<path class="halo" d="${d}"/><path class="route" d="${d}"/>`;
   }
+  const placed = [];
   (map.nodes||[]).forEach(n=>{
     const p = pos[n.id]; if(!p) return;
     const cls = 'node' + (n.id===map.destination?' destination':'') + (n.blocked?' blocked':'');
     g += `<circle class="${cls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${n.id===map.destination?7:5.5}"/>`;
-    g += `<text class="node-label" x="${(p.x+9).toFixed(1)}" y="${(p.y+3).toFixed(1)}">${esc(n.id)}${n.blocked?' (blocked)':''}</text>`;
+    const label = n.id + (n.blocked?' (blocked)':'');
+    const lp = placeLabel(p, label, placed);
+    g += `<text class="node-label" x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" text-anchor="${lp.anchor}">${esc(label)}</text>`;
   });
   svg.innerHTML = g;
   $('routePicker').innerHTML = opts.length

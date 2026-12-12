@@ -16,7 +16,7 @@ from aegis.audit import AuditLog
 from aegis.auth import decode_token, require_role, AuthError, dev_mode_enabled
 from aegis.orchestrator import run as run_pipeline
 from aegis.persistence import init_db, record_approval, record_audit_entries
-from aegis.simdata import sample_events, NODES, NODE_COORDS, EDGES, DESTINATION
+from aegis.simdata import sample_events, NODES, NODE_COORDS, NODE_LAYOUT, EDGES, DESTINATION
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("AEGIS_DB_PATH", "aegis.db")
@@ -132,11 +132,14 @@ def _map_payload(blocked_nodes) -> dict[str, Any]:
     nodes = []
     for name, kind in NODES.items():
         coords = NODE_COORDS.get(name, {})
+        layout = NODE_LAYOUT.get(name, (0, 0))
         nodes.append({
             "id": name,
             "kind": kind,
             "lat": coords.get("lat"),
             "lon": coords.get("lon"),
+            "x": layout[0],
+            "y": layout[1],
             "blocked": name in blocked,
         })
     edges = [

@@ -265,3 +265,12 @@
 - Verified in the live DOM before shooting: `AEGIS-LOG` present, 1 map SVG with 9 node circles, 3 disruption rows, 2 plan options; the bearer-token input was cleared and hidden and the token string was asserted absent from page text (no secret in the image). No `C:\Users` paths appear in page content.
 - Outputs (Pillow re-save strips metadata, width <= 1600 px): `dashboard.png` 1440x1765 px 155.1 KB; `map.png` 1248x861 px 70.5 KB; both pass the non-blank check (stddev 35.5). Server stopped afterward.
 - README **Screenshots** now embeds both images; the resolved screenshot item is removed from `BLOCKERS.md`.
+
+## B11 - Map layout: separated nodes and non-overlapping labels; re-captured screenshots
+- Files: `aegis/simdata.py`, `api/main.py`, `api/index.html`, `tests/test_map_layout.py` (new), `docs/images/dashboard.png`, `docs/images/map.png`, `PROGRESS.md`
+- Tests: 226 passed, 0 skipped (was 220; +6 map-layout tests)
+- Root cause: the map projected raw lat/lon, so `DEPOT_A`/`PORT_X`/`AIR_1` and `DEPOT_B`/`PORT_Y`/`AIR_2` collapsed onto nearly the same pixels, and `DEPOT_C` sat at the max longitude (right edge) with its label clipped.
+- Fix: added hand-tuned FICTIONAL `NODE_LAYOUT` coordinates in a **1248x680** viewBox with `MAP_PADDING=70` - depots west, ports/airbases in the middle band, `FOB_NORTH` north-east. `_map_payload` now emits `x`/`y`; the dashboard uses them (lat/lon projection kept only as a fallback) and auto-nudges each label among right/left/above/below candidates, rejecting any box that overlaps a placed label or leaves the viewBox.
+- Measured separation: minimum pair distance **180 px** (floor 60) across all 9 nodes; every node inside `[70, 1178] x [70, 610]`.
+- New `tests/test_map_layout.py` loads the payload and asserts every node has layout coords, all coords are inside the padded viewBox, and every pair is farther apart than `MAP_MIN_NODE_DISTANCE` (60 px). Solver, Guardian, auth, and audit code untouched.
+- Re-capture (same method): headless Playwright `channel="msedge"` on the installed Edge, server on port 8010 (Docker Desktop still owns 127.0.0.1:8000), dev token via `POST /api/dev/token` injected through `localStorage['aegis-token']`. Live `getBBox` check before shooting: **9 labels, 0 overlaps, 0 clipped** in the 1248x680 viewBox; token input cleared/hidden and asserted absent from page text. Outputs: `dashboard.png` 1440x1834 px 163.0 KB; `map.png` 1248x929 px 78.2 KB (metadata stripped). Server stopped afterward.

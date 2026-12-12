@@ -16,6 +16,24 @@ NODE_COORDS = {
     "AIR_2":   {"lat": 32.73, "lon": -117.20},
     "FOB_NORTH":{"lat": 61.22, "lon": -149.90},
 }
+# Hand-tuned FICTIONAL layout in the dashboard SVG viewBox (units == pixels).
+# Depots west, ports/airbases in the middle band, FOB_NORTH north-east.
+# Deliberately abstract: these are drawing coordinates, not real geography.
+MAP_VIEWBOX_W = 1248
+MAP_VIEWBOX_H = 680
+MAP_PADDING = 70
+MAP_MIN_NODE_DISTANCE = 60  # readability floor; the actual layout is well above it
+NODE_LAYOUT = {
+    "DEPOT_A":   (150, 500),
+    "DEPOT_B":   (150, 320),
+    "DEPOT_C":   (150, 140),
+    "PORT_X":    (460, 520),
+    "PORT_Y":    (460, 320),
+    "PORT_Z":    (460, 120),
+    "AIR_1":     (720, 500),
+    "AIR_2":     (720, 300),
+    "FOB_NORTH": (1030, 160),
+}
 # (from, to, mode, hours, cost_k_usd, risk 0-1, restricted_zone)
 EDGES = [
     ("DEPOT_A", "PORT_X", "sea", 30, 40, 0.10, False),
